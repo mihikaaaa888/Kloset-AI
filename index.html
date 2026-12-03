@@ -4,9 +4,20 @@
     <meta charset="UTF-8" />
     <link rel="icon" type="image/png" href="/favicon.png" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
-    <meta name="description" content="Kloset — your personal stylist. Organise your wardrobe and get outfit recommendations tailored to your life." />
+    <meta name="description" content="Welcome to Kloset (trykloset.com), your AI personal stylist. Organise your wardrobe, get outfit recommendations tailored to your life and shop for what's missing." />
     <meta name="theme-color" content="#FCFAF4" />
-    <title>Kloset</title>
+    <title>Kloset (TryKloset) – Your AI Stylist &amp; Digital Wardrobe</title>
+    <!-- Tells Google the brand is "Kloset", not "trykloset". Not executable, so the CSP doesn't block it. -->
+    <script type="application/ld+json">
+      {
+        "@context": "https://schema.org",
+        "@type": "Organization",
+        "name": "Kloset",
+        "alternateName": "TryKloset",
+        "url": "https://trykloset.com",
+        "logo": "https://trykloset.com/favicon.png"
+      }
+    </script>
     <!-- Apply the saved theme before first paint (see src/store/themeStore.ts). The landing page is always light. -->
     <script>
       try {

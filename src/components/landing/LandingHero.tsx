@@ -176,6 +176,7 @@ export function LandingHero() {
         <div className="relative font-display text-[clamp(3.3rem,9vw,7rem)] leading-[0.95] tracking-[-0.02em] text-text-primary">
           <ArcText className="reveal !mx-0 mb-2 !h-9 !w-60 text-butter-yellow">your kloset, styled</ArcText>
           <h1 className="font-medium">
+            <span className="sr-only">Kloset: </span>
             <span className="block overflow-hidden pb-[0.08em]">
               <span className="line-rise block">Your wardrobe,</span>
             </span>
