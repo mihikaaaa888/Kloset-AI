@@ -2,6 +2,7 @@ import { useState, type FormEvent } from 'react'
 import { Link } from 'react-router-dom'
 import { ArrowLeft, ArrowRight } from 'lucide-react'
 import { supabase } from '@/lib/supabase'
+import { emailError, normaliseEmail } from '@/lib/email'
 import { Button } from '@/components/ui/Button'
 
 export function ForgotPasswordPage() {
@@ -13,9 +14,14 @@ export function ForgotPasswordPage() {
   const handleSubmit = async (e: FormEvent) => {
     e.preventDefault()
     setError(null)
+    const invalidEmail = emailError(email)
+    if (invalidEmail) {
+      setError(invalidEmail)
+      return
+    }
     setLoading(true)
 
-    const { error } = await supabase.auth.resetPasswordForEmail(email, {
+    const { error } = await supabase.auth.resetPasswordForEmail(normaliseEmail(email), {
       redirectTo: `${window.location.origin}/reset-password`,
     })
 

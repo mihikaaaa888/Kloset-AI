@@ -1,6 +1,6 @@
 import { useState, useEffect, useRef } from 'react'
-import { useNavigate, useLocation } from 'react-router-dom'
-import { ArrowLeft, Shirt, Check, Compass, Plus } from 'lucide-react'
+import { useNavigate, useLocation, useSearchParams } from 'react-router-dom'
+import { ArrowLeft, Shirt, Check, Compass, Plus, Sparkles } from 'lucide-react'
 import { HangerIcon } from '@/components/ui/HangerIcon'
 import { clsx } from 'clsx'
 
@@ -10,6 +10,7 @@ import { AddItemModal } from '@/components/wardrobe/AddItemModal'
 import { updateItem as saveItemDetails } from '@/lib/wardrobeService'
 import { useAuth } from '@/contexts/AuthContext'
 import { StylistChat } from '@/components/stylist/StylistChat'
+import { ChatHistory } from '@/components/stylist/ChatHistory'
 import { Button } from '@/components/ui/Button'
 import { generateOutfit, swapPiece } from '@/lib/stylist'
 import { useWardrobeStore } from '@/store/wardrobeStore'
@@ -26,22 +27,34 @@ import type { ClothingItem, OutfitItem, Outfit } from '@/types'
 type StylistMode = 'wardrobe' | 'item' | 'chat'
 type PageState = 'mode-select' | 'item-pick' | 'form' | 'loading' | 'result'
 
+// Each section has its own address, so Back moves between them and other pages can link
+// straight in: /stylist is Kaia, ?mode=outfit is What to wear, ?mode=piece is Style a piece.
+const MODE_PARAM: Record<StylistMode, string | null> = { chat: null, wardrobe: 'outfit', item: 'piece' }
+const modeFromParam = (param: string | null): StylistMode => param === 'outfit' ? 'wardrobe' : param === 'piece' ? 'item' : 'chat'
+
+const SECTIONS: { id: StylistMode; label: string; hint: string }[] = [
+  { id: 'chat', label: 'Ask Kaia', hint: 'Your personal stylist' },
+  { id: 'wardrobe', label: 'What to wear', hint: 'An outfit from your Kloset' },
+  { id: 'item', label: 'Style a piece', hint: 'Build a look around one item' },
+]
+
 export function StylistPage() {
   const navigate = useNavigate()
   const location = useLocation()
   const navState = (location.state ?? {}) as { mode?: StylistMode; itemId?: string; outfitItemIds?: string[]; initialPrompt?: string }
+  const [searchParams, setSearchParams] = useSearchParams()
 
   const items = useWardrobeStore((s) => s.items)
   const profile = useUserStore((s) => s.profile)
   const feedback = useRecommendationStore((state) => profile?.id ? state.feedbackByUser[profile.id] ?? [] : [])
   const { saveOutfit, isOutfitSaved, savedOutfits, trashOutfit, restoreOutfit } = useOutfitStore()
 
-  // "What to wear" (the outfit engine: instant, unlimited) is the default; the
-  // chat with Kaia (a few messages a day) opens when asked for.
-  const [mode, setMode] = useState<StylistMode>(navState.mode ?? 'wardrobe')
+  // Kaia is the first and default section. A link may still ask for another one
+  // (in the address, or in navigation state from older callers).
+  const mode = navState.mode ?? modeFromParam(searchParams.get('mode'))
   const [pageState, setPageState] = useState<PageState>(() => {
-    if (navState.mode === 'chat') return 'mode-select'
-    if (navState.mode === 'item') return 'item-pick'
+    if (mode === 'chat') return 'mode-select'
+    if (mode === 'item') return 'item-pick'
     return 'form'
   })
   const [pinnedItem, setPinnedItem] = useState<ClothingItem | null>(() => {
@@ -66,8 +79,7 @@ export function StylistPage() {
     }
   }, []) // eslint-disable-line react-hooks/exhaustive-deps
 
-  const selectMode = (m: StylistMode) => {
-    setMode(m)
+  const resetFor = (m: StylistMode) => {
     setSuggestion(null)
     setError(null)
     setPinnedItem(null)
@@ -77,6 +89,19 @@ export function StylistPage() {
     else if (m === 'item') setPageState('item-pick')
     else setPageState('form')
   }
+
+  // Switching section is a navigation (so Back returns); a fresh section starts clean.
+  const selectMode = (m: StylistMode) => {
+    if (m === mode && !navState.mode) return
+    const param = MODE_PARAM[m]
+    setSearchParams(param ? { mode: param } : {}, { state: null })
+  }
+  const lastMode = useRef(mode)
+  useEffect(() => {
+    if (lastMode.current === mode) return
+    lastMode.current = mode
+    resetFor(mode)
+  }, [mode]) // eslint-disable-line react-hooks/exhaustive-deps
 
   const runGeneration = async (request: StyleRequest, currentAttempt: number, avoidItemIds: string[] = []) => {
     setPageState('loading')
@@ -233,121 +258,121 @@ export function StylistPage() {
   const isEmpty = items.length < 2
 
   return (
-    <div className="min-h-screen bg-warm-cream pt-16 lg:pt-20 pb-28 md:pb-12">
-      {/* Results get the full width (outfit + side panel); forms stay narrow and focused. */}
-      <div className={clsx(
-        'mx-auto px-4 sm:px-6 lg:px-8 pt-12 pb-8 lg:pt-12 lg:pb-10',
-        mode === 'chat' ? 'max-w-4xl' : pageState === 'result' ? 'max-w-6xl' : 'max-w-2xl'
-      )}>
+    <div className="min-h-[100dvh] bg-warm-cream pt-16 lg:pt-20">
+      <div className="mx-auto w-full max-w-[1440px] lg:grid lg:grid-cols-[17rem_minmax(0,1fr)]">
 
-        {/* ── Mode tabs ── */}
-        <div className="mb-8 flex items-start justify-between gap-4">
-          <nav className="flex min-w-0 items-center gap-6 overflow-x-auto" role="tablist" aria-label="Stylist mode">
-            {([
-              { id: 'wardrobe', label: 'What to wear' },
-              { id: 'item', label: 'Style an item' },
-              { id: 'chat', label: 'Ask Kaia' },
-            ] as { id: StylistMode; label: string }[]).map((tab) => (
-              <button key={tab.id} role="tab" aria-selected={mode === tab.id} onClick={() => selectMode(tab.id)} className={clsx('relative shrink-0 pb-2 text-sm transition-colors sm:text-base', mode === tab.id ? 'font-medium text-text-primary after:absolute after:inset-x-0 after:bottom-0 after:h-px after:bg-text-primary' : 'text-text-muted hover:text-text-primary')}>
-                {tab.label}
-              </button>
-            ))}
-          </nav>
-        </div>
+        {/* ── Side rail (desktop): the sections, Kaia first, then her past chats ── */}
+        <aside className="hidden lg:flex sticky top-20 h-[calc(100dvh-5rem)] flex-col border-r border-text-primary/10 px-5 py-8">
+          <SectionNav mode={mode} onSelect={selectMode} />
+          {mode === 'chat' && (
+            <div className="mt-8 flex min-h-0 flex-1 flex-col border-t border-text-primary/10 pt-6">
+              <ChatHistory className="min-h-0 flex-1" />
+            </div>
+          )}
+        </aside>
 
-        {/* ── Mode: Chat ── */}
-        {mode === 'chat' && (
-          <StylistChat
-            initialPrompt={navState.initialPrompt}
-            initialImageItemIds={navState.outfitItemIds}
-            onWhatToWear={() => selectMode('wardrobe')}
-          />
-        )}
+        <main className={clsx(
+          'min-w-0 px-4 sm:px-6 lg:px-12 pt-6 lg:pt-10',
+          mode === 'chat' ? 'flex min-h-[calc(100dvh-4rem)] lg:min-h-[calc(100dvh-5rem)] flex-col pb-0' : 'pb-28 md:pb-16'
+        )}>
+          {/* ── Section switcher (phone and tablet) ── */}
+          <SectionTabs mode={mode} onSelect={selectMode} />
 
-        {/* ── Mode: Wardrobe / Item ── */}
-        {mode !== 'chat' && (
-          <>
-            {/* Header */}
-            {pageState === 'result' ? (
-              <button
-                onClick={resetToForm}
-                className="flex items-center gap-2 text-text-muted hover:text-text-primary text-sm font-medium mb-6 transition-colors"
-              >
-                <ArrowLeft size={16} />
-                New request
-              </button>
-            ) : (
-              <div className="mb-8">
-                {mode === 'item' && pinnedItem && pageState === 'form' ? (
-                  <PinnedItemBanner item={pinnedItem} onClear={() => { setPinnedItem(null); setPageState('item-pick') }} />
-                ) : (
-                  <>
-                    <h1 className="font-display text-3xl lg:text-4xl font-medium text-text-primary leading-tight">
-                    {mode === 'item' ? 'Pick a piece to style' : 'What are you dressing for?'}
-                    </h1>
-                    {mode !== 'item' && formStep === 1 && <p className="text-text-muted text-sm mt-2 leading-relaxed">Two quick questions</p>}
-                  </>
-                )}
-              </div>
-            )}
-
-            {/* Empty wardrobe */}
-            {isEmpty && <EmptyWardrobeState onGoToWardrobe={() => navigate('/wardrobe')} onBrowse={() => navigate('/discover')} />}
-
-            {/* Error */}
-            {error && !isEmpty && (
-              <div className="mb-6 p-4 rounded-2xl bg-red-50 dark:bg-red-950/40 border border-red-100 text-sm text-red-700 dark:text-red-400">{error}</div>
-            )}
-
-            {/* Item picker (mode = item, no pinned item yet) */}
-            {!isEmpty && mode === 'item' && pageState === 'item-pick' && (
-              <ItemPicker
-                items={items}
-                onSelect={(item) => {
-                  setPinnedItem(item)
-                  setPageState('form')
-                }}
+          {/* ── Kaia ── */}
+          {mode === 'chat' && (
+            <div className="mx-auto flex w-full max-w-3xl flex-1 flex-col">
+              <StylistChat
+                initialPrompt={navState.initialPrompt}
+                initialImageItemIds={navState.outfitItemIds}
+                onWhatToWear={() => selectMode('wardrobe')}
               />
-            )}
+            </div>
+          )}
 
-            {/* Style form */}
-            {!isEmpty && pageState === 'form' && (mode === 'wardrobe' || (mode === 'item' && pinnedItem)) && (
-              <StyleRequestForm onSubmit={handleFormSubmit} isLoading={false} onStepChange={setFormStep} />
-            )}
+          {/* ── What to wear / Style a piece ── */}
+          {mode !== 'chat' && (
+            <>
+              {pageState === 'result' ? (
+                <button
+                  onClick={resetToForm}
+                  className="mb-6 flex items-center gap-2 text-sm font-medium text-text-muted transition-colors hover:text-text-primary"
+                >
+                  <ArrowLeft size={16} />
+                  New request
+                </button>
+              ) : (
+                <header className="mb-8 max-w-3xl">
+                  {mode === 'item' && pinnedItem && pageState === 'form' ? (
+                    <PinnedItemBanner item={pinnedItem} onClear={() => { setPinnedItem(null); setPageState('item-pick') }} />
+                  ) : (
+                    <>
+                      <h1 className="font-display text-3xl lg:text-5xl font-medium leading-tight text-text-primary text-balance">
+                        {mode === 'item' ? 'Pick a piece to style' : 'What are you dressing for?'}
+                      </h1>
+                      <p className="mt-3 text-base leading-relaxed text-text-muted">
+                        {mode === 'item'
+                          ? 'Choose anything from your Kloset and we’ll build a full look around it.'
+                          : formStep === 1 ? 'Two quick questions, then an outfit from your own Kloset.' : 'Last one.'}
+                      </p>
+                    </>
+                  )}
+                </header>
+              )}
 
-            {/* Loading */}
-            {pageState === 'loading' && <LoadingState occasion={currentRequest?.occasion} />}
+              {isEmpty && <EmptyWardrobeState onGoToWardrobe={() => navigate('/wardrobe')} onBrowse={() => navigate('/discover')} />}
 
-            {/* Result */}
-            {pageState === 'result' && suggestion && (
-              <>
-                {mode === 'item' && pinnedItem && (
-                  <div className="mb-4 flex items-center gap-2 text-xs text-text-muted">
-                    <HangerIcon size={12} className="text-text-primary/40" />
-                    Styled around <span className="font-medium text-text-primary">{pinnedItem.name}</span>
-                  </div>
-                )}
-                <OutfitResult
-                  suggestion={suggestion}
-                  onTryAnother={handleTryAnother}
-                  onSave={handleSave}
-                  onUnsave={handleUnsave}
-                  isSaved={isSaved}
-                  isRegenerating={false}
-                  userId={profile?.id ?? 'guest'}
-                  profile={profile}
-                  wardrobe={items}
-                  onSwap={handleSwap}
-                  onRemove={handleRemovePiece}
-                  onEdit={setEditingItem}
-                  onChangeWeather={handleChangeWeather}
-                  swappingId={swappingId}
-                  swapNote={swapNote}
+              {error && !isEmpty && (
+                <div className="mb-6 max-w-3xl rounded-2xl border border-red-100 bg-red-50 p-4 text-sm text-red-700 dark:bg-red-950/40 dark:text-red-400">{error}</div>
+              )}
+
+              {!isEmpty && mode === 'item' && pageState === 'item-pick' && (
+                <ItemPicker
+                  items={items}
+                  onSelect={(item) => {
+                    setPinnedItem(item)
+                    setPageState('form')
+                  }}
                 />
-              </>
-            )}
-          </>
-        )}
+              )}
+
+              {!isEmpty && pageState === 'form' && (mode === 'wardrobe' || (mode === 'item' && pinnedItem)) && (
+                <div className="max-w-3xl">
+                  <StyleRequestForm onSubmit={handleFormSubmit} isLoading={false} onStepChange={setFormStep} />
+                </div>
+              )}
+
+              {pageState === 'loading' && <LoadingState occasion={currentRequest?.occasion} />}
+
+              {pageState === 'result' && suggestion && (
+                <>
+                  {mode === 'item' && pinnedItem && (
+                    <div className="mb-4 flex items-center gap-2 text-xs text-text-muted">
+                      <HangerIcon size={12} className="text-text-primary/40" />
+                      Styled around <span className="font-medium text-text-primary">{pinnedItem.name}</span>
+                    </div>
+                  )}
+                  <OutfitResult
+                    suggestion={suggestion}
+                    onTryAnother={handleTryAnother}
+                    onSave={handleSave}
+                    onUnsave={handleUnsave}
+                    isSaved={isSaved}
+                    isRegenerating={false}
+                    userId={profile?.id ?? 'guest'}
+                    profile={profile}
+                    wardrobe={items}
+                    onSwap={handleSwap}
+                    onRemove={handleRemovePiece}
+                    onEdit={setEditingItem}
+                    onChangeWeather={handleChangeWeather}
+                    swappingId={swappingId}
+                    swapNote={swapNote}
+                  />
+                </>
+              )}
+            </>
+          )}
+        </main>
       </div>
       {editingItem && (
         <AddItemModal
@@ -359,6 +384,86 @@ export function StylistPage() {
         />
       )}
     </div>
+  )
+}
+
+// ─── Section navigation ───────────────────────────────────────────────────────
+
+// Desktop rail. Kaia leads as a filled forest card; the other two are quieter rows.
+function SectionNav({ mode, onSelect }: { mode: StylistMode; onSelect: (m: StylistMode) => void }) {
+  const [kaia, ...rest] = SECTIONS
+  const kaiaOn = mode === 'chat'
+  return (
+    <nav aria-label="Stylist sections" className="flex flex-col gap-1">
+      <button
+        type="button"
+        onClick={() => onSelect(kaia.id)}
+        aria-current={kaiaOn ? 'page' : undefined}
+        className={clsx(
+          'group mb-4 flex items-center gap-3 rounded-2xl p-3 text-left transition-all duration-200 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-butter-yellow focus-visible:ring-offset-2 focus-visible:ring-offset-warm-cream active:scale-[0.98]',
+          kaiaOn ? 'bg-butter-yellow text-warm-cream shadow-soft' : 'bg-butter-yellow/10 text-text-primary hover:bg-butter-yellow/15'
+        )}
+      >
+        <span className={clsx('flex h-11 w-11 flex-shrink-0 items-center justify-center rounded-full', kaiaOn ? 'bg-warm-cream/15' : 'bg-butter-yellow text-warm-cream')}>
+          <HangerIcon size={18} />
+        </span>
+        <span className="min-w-0">
+          <span className="block text-base font-semibold leading-tight">{kaia.label}</span>
+          <span className={clsx('block text-xs', kaiaOn ? 'text-warm-cream/80' : 'text-text-muted')}>{kaia.hint}</span>
+        </span>
+      </button>
+      {rest.map((section) => {
+        const on = mode === section.id
+        const Icon = section.id === 'wardrobe' ? Sparkles : Shirt
+        return (
+          <button
+            key={section.id}
+            type="button"
+            onClick={() => onSelect(section.id)}
+            aria-current={on ? 'page' : undefined}
+            className={clsx(
+              'flex items-center gap-3 rounded-xl px-3 py-2.5 text-left transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-butter-yellow',
+              on ? 'bg-text-primary/[0.06] text-text-primary' : 'text-text-muted hover:bg-text-primary/[0.04] hover:text-text-primary'
+            )}
+          >
+            <Icon size={17} strokeWidth={1.5} className="flex-shrink-0" />
+            <span className="min-w-0">
+              <span className={clsx('block text-sm leading-tight', on && 'font-medium')}>{section.label}</span>
+              <span className="block truncate text-xs text-text-muted">{section.hint}</span>
+            </span>
+          </button>
+        )
+      })}
+    </nav>
+  )
+}
+
+// Phone and tablet: one segmented row, Kaia first and filled when she's open.
+function SectionTabs({ mode, onSelect }: { mode: StylistMode; onSelect: (m: StylistMode) => void }) {
+  return (
+    <nav aria-label="Stylist sections" className="mb-6 grid grid-cols-3 gap-1 rounded-full bg-text-primary/[0.05] p-1 lg:hidden">
+      {SECTIONS.map((section) => {
+        const on = mode === section.id
+        const isKaia = section.id === 'chat'
+        return (
+          <button
+            key={section.id}
+            type="button"
+            onClick={() => onSelect(section.id)}
+            aria-current={on ? 'page' : undefined}
+            className={clsx(
+              'flex min-h-10 items-center justify-center gap-1.5 rounded-full px-2 text-xs sm:text-sm transition-all duration-200 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-butter-yellow',
+              on
+                ? isKaia ? 'bg-butter-yellow font-semibold text-warm-cream shadow-soft' : 'bg-surface font-medium text-text-primary shadow-soft'
+                : isKaia ? 'font-semibold text-butter-yellow' : 'text-text-muted hover:text-text-primary'
+            )}
+          >
+            {isKaia && <HangerIcon size={14} />}
+            {section.label}
+          </button>
+        )
+      })}
+    </nav>
   )
 }
 
@@ -385,7 +490,7 @@ function ItemPicker({ items, onSelect }: { items: ClothingItem[]; onSelect: (ite
         ))}
       </div>
 
-      <div className="grid grid-cols-2 sm:grid-cols-3 gap-3 mb-6">
+      <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 md:grid-cols-4 xl:grid-cols-6 mb-6">
         {filtered.map((item) => (
           <ItemPickCard
             key={item.id}

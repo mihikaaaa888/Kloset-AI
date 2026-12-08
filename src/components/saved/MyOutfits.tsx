@@ -147,7 +147,7 @@ export function MyOutfits() {
         onUnsave={() => selectedOutfit && removeFromCurrentView(selectedOutfit)}
         removeLabel={showRecycleBin ? 'Delete Permanently' : isMain ? 'Move to Recycle Bin' : 'Remove from Kloset'}
         onRestore={showRecycleBin && selectedOutfit ? () => { restoreOutfit(selectedOutfit.id); setSelectedOutfit(null) } : undefined}
-        onStyleSimilar={() => { setSelectedOutfit(null); navigate('/stylist') }}
+        onStyleSimilar={() => { setSelectedOutfit(null); navigate('/stylist?mode=outfit') }}
         onSend={() => {
           if (!selectedOutfit) return
           const outfit = selectedOutfit

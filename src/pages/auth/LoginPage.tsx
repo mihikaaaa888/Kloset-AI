@@ -2,6 +2,7 @@ import { useState, type FormEvent } from 'react'
 import { Link, useNavigate, useLocation } from 'react-router-dom'
 import { Eye, EyeOff, ArrowRight } from 'lucide-react'
 import { supabase } from '@/lib/supabase'
+import { emailError, normaliseEmail } from '@/lib/email'
 import { Button } from '@/components/ui/Button'
 import { GoogleSignInButton } from '@/components/ui/GoogleSignInButton'
 
@@ -19,9 +20,14 @@ export function LoginPage() {
   const handleSubmit = async (e: FormEvent) => {
     e.preventDefault()
     setError(null)
+    const invalidEmail = emailError(email)
+    if (invalidEmail) {
+      setError(invalidEmail)
+      return
+    }
     setLoading(true)
 
-    const { error } = await supabase.auth.signInWithPassword({ email, password })
+    const { error } = await supabase.auth.signInWithPassword({ email: normaliseEmail(email), password })
 
     if (error) {
       setError(error.message)
