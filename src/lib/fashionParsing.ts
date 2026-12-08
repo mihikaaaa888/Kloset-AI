@@ -46,8 +46,11 @@ export interface ParsedPhoto {
    * photo's clothing outline shows too little clothing in the box. When the
    * outline shows a different garment filling the box (a "skirt" box that is
    * mostly top), `category` is corrected and `relabelled` is true.
+   * `held`: the box is a garment held up by hand. The clothing outline is
+   * trained on worn clothes and often misses these, so the box is cropped
+   * as given, without the outline checks.
    */
-  cropForBox: (box: [number, number, number, number], category?: ClothingCategory) => Promise<BoxCrop | null>
+  cropForBox: (box: [number, number, number, number], category?: ClothingCategory, options?: { held?: boolean }) => Promise<BoxCrop | null>
   /** What the on-device model saw (for problem reports). */
   foundLabels: string[]
 }
@@ -239,13 +242,23 @@ export async function parseOutfitPhoto(source: Blob): Promise<ParsedPhoto> {
   // when the on-device clothing outline confirms there's clothing in it.
   const clothingMasks = masks.filter((mask) => CLOTHING[mask.label.toLowerCase()])
   const clothingCategories = new Set(clothingMasks.map((mask) => CLOTHING[mask.label.toLowerCase()].category))
-  const cropForBox = async ([x1, y1, x2, y2]: [number, number, number, number], category?: ClothingCategory): Promise<BoxCrop | null> => {
-    if (!clothingMasks.length) return null
+  const cropForBox = async ([x1, y1, x2, y2]: [number, number, number, number], category?: ClothingCategory, options: { held?: boolean } = {}): Promise<BoxCrop | null> => {
     const left = Math.max(0, Math.floor((x1 / 1000) * inputWidth))
     const top = Math.max(0, Math.floor((y1 / 1000) * inputHeight))
     const right = Math.min(inputWidth, Math.ceil((x2 / 1000) * inputWidth))
     const bottom = Math.min(inputHeight, Math.ceil((y2 / 1000) * inputHeight))
     if (right - left < 8 || bottom - top < 8) return null
+    const crop = async () => {
+      const padX = Math.round((right - left) * 0.06)
+      const padY = Math.round((bottom - top) * 0.06)
+      const cropLeft = Math.max(0, left - padX)
+      const cropTop = Math.max(0, top - padY)
+      const cropRight = Math.min(inputWidth, right + padX)
+      const cropBottom = Math.min(inputHeight, bottom + padY)
+      return cropRegion(image, cropLeft, cropTop, cropRight - cropLeft, cropBottom - cropTop)
+    }
+    if (options.held) return { blob: await crop(), category, relabelled: false }
+    if (!clothingMasks.length) return null
     // Count each clothing category's pixels in the box (one pass).
     const counts = new Map<ClothingCategory, number>()
     let clothed = 0
@@ -272,14 +285,7 @@ export async function parseOutfitPhoto(source: Blob): Promise<ParsedPhoto> {
         relabelled = true
       }
     }
-    const padX = Math.round((right - left) * 0.06)
-    const padY = Math.round((bottom - top) * 0.06)
-    const cropLeft = Math.max(0, left - padX)
-    const cropTop = Math.max(0, top - padY)
-    const cropRight = Math.min(inputWidth, right + padX)
-    const cropBottom = Math.min(inputHeight, bottom + padY)
-    const blob = await cropRegion(image, cropLeft, cropTop, cropRight - cropLeft, cropBottom - cropTop)
-    return { blob, category: finalCategory, relabelled }
+    return { blob: await crop(), category: finalCategory, relabelled }
   }
 
   return { garments: pieces, containsPerson: segmentationAvailable && containsPerson, segmentationAvailable, sourceFallback: source, cropForBox, foundLabels: masks.map((mask) => mask.label) }

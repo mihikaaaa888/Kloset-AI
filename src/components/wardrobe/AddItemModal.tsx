@@ -315,18 +315,33 @@ export function AddItemModal({ open, onClose, onSave, editItem, initialTab = 'up
         let pieces: Array<{ blob: Blob; category?: ClothingCategory; name?: string }> = parsed.garments.length > 0
           ? parsed.garments
           : [{ blob: parsed.sourceFallback, category: undefined, name: undefined }]
-        // The on-device model can return just one class for a layered outfit.
-        // Ask vision to find separate pieces when local detection found fewer
-        // than two garments, and prefer its crops only when it found more.
-        if (parsed.garments.length < 2) {
+        // The on-device model can return just one class for a layered outfit,
+        // and it can't tell a garment held up to the camera from the clothes
+        // the person is wearing (both read as "upper clothes", merged into
+        // one photo-sized piece). Ask vision when local detection found fewer
+        // than two garments, or whenever a person is in the photo.
+        if (parsed.garments.length < 2 || parsed.containsPerson) {
           // Ran but found fewer than two pieces: note what it saw, to compare phones with computers.
-          if (parsed.segmentationAvailable) reportIssue('splitter-few', `found ${parsed.garments.length}`, { labels: parsed.foundLabels.join(',').slice(0, 200) })
+          if (parsed.segmentationAvailable && parsed.garments.length < 2) reportIssue('splitter-few', `found ${parsed.garments.length}`, { labels: parsed.foundLabels.join(',').slice(0, 200) })
           setImageProcessingStep('Finding separate clothing pieces…')
           try {
             const detected = await detectOutfitPieces(compressed, (seconds) => {
               setImageProcessingStep(`Photo scanning is busy. Trying again in ${seconds}s…`)
             })
-            if (detected.length > parsed.garments.length) {
+            const held = detected.filter((piece) => piece.held)
+            if (held.length) {
+              // Someone is holding up the piece(s) being added: keep just those,
+              // cropped to their boxes, and leave out what the person is wearing.
+              const heldCrops = (await Promise.all(held.map(async (piece) => {
+                const claimed = VALID_CATEGORIES.has(piece.category) ? piece.category as ClothingCategory : undefined
+                const crop = await parsed.cropForBox(piece.box, claimed, { held: true })
+                return crop ? { blob: crop.blob, category: crop.category, name: piece.name, box: piece.box } : null
+              }))).filter((piece): piece is NonNullable<typeof piece> => !!piece)
+              if (heldCrops.length) {
+                console.log('[wardrobe] held-up piece(s) found; ignoring worn clothes', { held: heldCrops.length, cloud: detected.length })
+                pieces = dropOverlappingPieces(heldCrops).map(({ blob, category, name }) => ({ blob, category, name }))
+              }
+            } else if (detected.length > parsed.garments.length) {
               // Keep only boxes the on-device clothing outline confirms, as
               // zoomed crops. Cloud boxes can land beside the person (a wall, a
               // mirror); a plain crop of those is never shown.
