@@ -110,6 +110,26 @@ interface ItemDraft {
   notes: string
 }
 
+type Box = [number, number, number, number]
+
+/**
+ * Cloud pieces of the same category whose boxes mostly overlap are one
+ * garment listed twice; keep the first (the model lists clearer items first).
+ */
+function dropOverlappingPieces<T extends { category?: ClothingCategory; box: Box }>(pieces: T[]): T[] {
+  const area = ([l, t, r, b]: Box) => Math.max(0, r - l) * Math.max(0, b - t)
+  const kept: T[] = []
+  for (const piece of pieces) {
+    const duplicate = kept.some((other) => {
+      if (other.category !== piece.category) return false
+      const overlap = area([Math.max(piece.box[0], other.box[0]), Math.max(piece.box[1], other.box[1]), Math.min(piece.box[2], other.box[2]), Math.min(piece.box[3], other.box[3])])
+      return overlap / Math.max(1, Math.min(area(piece.box), area(other.box))) > 0.6
+    })
+    if (!duplicate) kept.push(piece)
+  }
+  return kept
+}
+
 function blankDraft(): ItemDraft {
   return {
     name: '',
@@ -310,10 +330,17 @@ export function AddItemModal({ open, onClose, onSave, editItem, initialTab = 'up
               // Keep only boxes the on-device clothing outline confirms, as
               // zoomed crops. Cloud boxes can land beside the person (a wall, a
               // mirror); a plain crop of those is never shown.
-              const confirmed = (await Promise.all(detected.map(async (piece) => {
-                const blob = await parsed.cropForBox(piece.box)
-                return blob ? { blob, category: VALID_CATEGORIES.has(piece.category) ? piece.category as ClothingCategory : undefined, name: piece.name } : null
+              // The outline also corrects a mislabelled box (a top sent as
+              // "bottoms"); its cloud name then describes the wrong garment, so
+              // it is dropped and the review asks for one.
+              const checked = (await Promise.all(detected.map(async (piece) => {
+                const claimed = VALID_CATEGORIES.has(piece.category) ? piece.category as ClothingCategory : undefined
+                const crop = await parsed.cropForBox(piece.box, claimed)
+                if (!crop) return null
+                if (crop.relabelled) reportIssue('splitter-relabel', `${claimed} → ${crop.category}`, { name: piece.name.slice(0, 100) })
+                return { blob: crop.blob, category: crop.category, name: crop.relabelled ? undefined : piece.name, box: piece.box }
               }))).filter((piece): piece is NonNullable<typeof piece> => !!piece)
+              const confirmed = dropOverlappingPieces(checked).map(({ blob, category, name }) => ({ blob, category, name }))
               if (confirmed.length > parsed.garments.length) pieces = confirmed
               else {
                 console.warn('[wardrobe] cloud pieces did not line up with the clothing; keeping on-device pieces', { cloud: detected.length, confirmed: confirmed.length, onDevice: parsed.garments.length })

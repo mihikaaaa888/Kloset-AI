@@ -15,6 +15,7 @@ const CLOTHING: Record<string, { category: ClothingCategory; name: string }> = {
   hat: { category: 'accessories', name: 'Hat' },
   sunglasses: { category: 'accessories', name: 'Sunglasses' },
 }
+const CLOTHES_CATEGORIES = new Set<ClothingCategory>(['tops', 'bottoms', 'dresses', 'outerwear'])
 const HUMAN_LABELS = new Set(['face', 'hair', 'sunglasses', 'left-arm', 'right-arm', 'arms', 'left-leg', 'right-leg', 'legs', 'torso', 'hands', 'feet'])
 
 interface SegmentationMask {
@@ -28,6 +29,12 @@ interface ParsedGarment {
   name: string
 }
 
+export interface BoxCrop {
+  blob: Blob
+  category: ClothingCategory | undefined
+  relabelled: boolean
+}
+
 export interface ParsedPhoto {
   garments: ParsedGarment[]
   containsPerson: boolean
@@ -36,9 +43,11 @@ export interface ParsedPhoto {
   sourceFallback: Blob
   /**
    * A zoomed crop of a 0–1000 box (from cloud detection); null when this
-   * photo's clothing outline shows too little clothing in the box.
+   * photo's clothing outline shows too little clothing in the box. When the
+   * outline shows a different garment filling the box (a "skirt" box that is
+   * mostly top), `category` is corrected and `relabelled` is true.
    */
-  cropForBox: (box: [number, number, number, number]) => Promise<Blob | null>
+  cropForBox: (box: [number, number, number, number], category?: ClothingCategory) => Promise<BoxCrop | null>
   /** What the on-device model saw (for problem reports). */
   foundLabels: string[]
 }
@@ -91,7 +100,6 @@ function maskAt(mask: SegmentationMask['mask'], x: number, y: number, width: num
 // Each piece is a zoomed-in crop of the original photo. The background is kept
 // (no cutout), so the item keeps its true colours, texture and edges.
 
-type Inside = (x: number, y: number) => boolean
 
 /** The photo within [left, top, width, height], unchanged. */
 function cropRegion(image: HTMLImageElement, left: number, top: number, width: number, height: number): Promise<Blob> {
@@ -101,15 +109,6 @@ function cropRegion(image: HTMLImageElement, left: number, top: number, width: n
   const context = crop.getContext('2d', { willReadFrequently: true })!
   context.drawImage(image, left, top, width, height, 0, 0, width, height)
   return canvasBlob(crop)
-}
-
-/** Share (0–1) of [left, top, width, height] where `inside` holds. */
-function insideShare(inside: Inside, left: number, top: number, width: number, height: number): number {
-  let count = 0
-  for (let y = 0; y < height; y++) for (let x = 0; x < width; x++) {
-    if (inside(left + x, top + y)) count++
-  }
-  return count / Math.max(1, width * height)
 }
 
 /** Split disconnected pieces of the same semantic class into separate items. */
@@ -231,33 +230,56 @@ export async function parseOutfitPhoto(source: Blob): Promise<ParsedPhoto> {
 
   // A top, bottom or dress tiny next to the main garment is a scrap the model
   // split off it (a kurti's shoulder read as a separate "top"), not a piece.
-  const CLOTHES = new Set<ClothingCategory>(['tops', 'bottoms', 'dresses', 'outerwear'])
-  const largest = Math.max(0, ...garments.filter((g) => CLOTHES.has(g.category)).map((g) => g.pixels))
+  const largest = Math.max(0, ...garments.filter((g) => CLOTHES_CATEGORIES.has(g.category)).map((g) => g.pixels))
   const pieces: ParsedGarment[] = garments
-    .filter((g) => !CLOTHES.has(g.category) || g.pixels >= largest * 0.2)
+    .filter((g) => !CLOTHES_CATEGORIES.has(g.category) || g.pixels >= largest * 0.2)
     .map(({ blob, category, name }) => ({ blob, category, name }))
 
   // For boxes found by cloud detection: a zoomed crop of the box, kept only
   // when the on-device clothing outline confirms there's clothing in it.
   const clothingMasks = masks.filter((mask) => CLOTHING[mask.label.toLowerCase()])
-  const cropForBox = async ([x1, y1, x2, y2]: [number, number, number, number]): Promise<Blob | null> => {
+  const clothingCategories = new Set(clothingMasks.map((mask) => CLOTHING[mask.label.toLowerCase()].category))
+  const cropForBox = async ([x1, y1, x2, y2]: [number, number, number, number], category?: ClothingCategory): Promise<BoxCrop | null> => {
     if (!clothingMasks.length) return null
     const left = Math.max(0, Math.floor((x1 / 1000) * inputWidth))
     const top = Math.max(0, Math.floor((y1 / 1000) * inputHeight))
     const right = Math.min(inputWidth, Math.ceil((x2 / 1000) * inputWidth))
     const bottom = Math.min(inputHeight, Math.ceil((y2 / 1000) * inputHeight))
     if (right - left < 8 || bottom - top < 8) return null
+    // Count each clothing category's pixels in the box (one pass).
+    const counts = new Map<ClothingCategory, number>()
+    let clothed = 0
+    for (let y = top; y < bottom; y++) for (let x = left; x < right; x++) {
+      const hit = clothingMasks.find(({ mask }) => maskAt(mask, x, y, inputWidth, inputHeight))
+      if (!hit) continue
+      clothed++
+      const hitCategory = CLOTHING[hit.label.toLowerCase()].category
+      counts.set(hitCategory, (counts.get(hitCategory) ?? 0) + 1)
+    }
     // A box from cloud detection must really hold clothing (a fifth of it at
     // least); boxes that landed on the wall or floor are dropped.
-    const share = insideShare((x, y) => clothingMasks.some(({ mask }) => maskAt(mask, x, y, inputWidth, inputHeight)), left, top, right - left, bottom - top)
-    if (share < 0.2) return null
+    if (clothed / Math.max(1, (right - left) * (bottom - top)) < 0.2) return null
+    // The cloud model sometimes mislabels a piece (a top called a "skirt").
+    // When the on-device outline saw the claimed category somewhere in the
+    // photo but this box is mostly a different garment, trust the outline.
+    let finalCategory = category
+    let relabelled = false
+    if (category && CLOTHES_CATEGORIES.has(category) && clothingCategories.has(category)) {
+      const [dominant, dominantCount] = [...counts.entries()].sort((a, b) => b[1] - a[1])[0] ?? [undefined, 0]
+      const claimedShare = (counts.get(category) ?? 0) / clothed
+      if (dominant && dominant !== category && CLOTHES_CATEGORIES.has(dominant) && dominantCount / clothed >= 0.5 && claimedShare < 0.35) {
+        finalCategory = dominant
+        relabelled = true
+      }
+    }
     const padX = Math.round((right - left) * 0.06)
     const padY = Math.round((bottom - top) * 0.06)
     const cropLeft = Math.max(0, left - padX)
     const cropTop = Math.max(0, top - padY)
     const cropRight = Math.min(inputWidth, right + padX)
     const cropBottom = Math.min(inputHeight, bottom + padY)
-    return cropRegion(image, cropLeft, cropTop, cropRight - cropLeft, cropBottom - cropTop)
+    const blob = await cropRegion(image, cropLeft, cropTop, cropRight - cropLeft, cropBottom - cropTop)
+    return { blob, category: finalCategory, relabelled }
   }
 
   return { garments: pieces, containsPerson: segmentationAvailable && containsPerson, segmentationAvailable, sourceFallback: source, cropForBox, foundLabels: masks.map((mask) => mask.label) }

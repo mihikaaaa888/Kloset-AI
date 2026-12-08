@@ -21,7 +21,7 @@ jobs:
       - run: npm ci
         env:
           ONNXRUNTIME_NODE_INSTALL: skip
-      - run: node --test server/accounts.test.mjs
+      - run: node --test server/accounts.test.mjs server/detectPieces.test.mjs
       - run: node --check server/app.mjs
       # `npm run build` runs tsc (type errors fail it) and then the production Vite build.
       - run: npm run build
