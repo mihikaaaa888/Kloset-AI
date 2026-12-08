@@ -5,16 +5,11 @@ import { HangerIcon } from '@/components/ui/HangerIcon'
 import { clsx } from 'clsx'
 
 import { OnboardingLayout } from './OnboardingLayout'
-import {
-  occupationOptions,
-  frequencyOptions,
-  genderStyleOptions,
-} from './onboardingData'
+import { occupationOptions, genderStyleOptions } from './onboardingData'
 import { buildOnboardingQueries, buildSimilarQueries, isForAdults } from '@/lib/discoverFeed'
 import { fetchLiveProducts, smallImage, useLiveProducts, type LiveProduct } from '@/lib/liveShop'
 import { ALL_BRANDS, brandKey, canonicalBrand, moreBrandsFor, relatedBrands, searchBrands, suggestedBrandsFor } from '@/lib/brands'
 import { useRecommendationStore } from '@/store/recommendationStore'
-import { SelectChip } from '@/components/ui/SelectChip'
 import { AgeRuler } from '@/components/ui/AgeRuler'
 import { TextInput } from '@/components/ui/TextInput'
 import { Button } from '@/components/ui/Button'
@@ -55,7 +50,7 @@ const INITIAL_DRAFT: OnboardingDraft = {
   recommendationFrequency: '',
 }
 
-const TOTAL_STEPS = 7
+const TOTAL_STEPS = 6
 
 function profileToDraft(profile: UserProfile): OnboardingDraft {
   return {
@@ -147,12 +142,7 @@ function OnboardingFlow({ isEditMode }: { isEditMode: boolean }) {
     switch (step) {
       case 1: return draft.name.trim().length >= 2
       case 2: return draft.ageRange !== ''
-      case 3: return draft.occupation !== ''
-      case 4: return true // gender optional
-      case 5: return true // piece picks optional
-      case 6: return true // brands optional
-      case 7: return draft.recommendationFrequency !== ''
-      default: return false
+      default: return true // everything after age is optional
     }
   }
 
@@ -194,7 +184,7 @@ function OnboardingFlow({ isEditMode }: { isEditMode: boolean }) {
       avoidColours: draft.avoidColours,
       genderStylePreference: (draft.genderStylePreference as UserProfile['genderStylePreference']) || undefined,
       favouriteBrands: draft.favouriteBrands,
-      // Skipping the survey before this question leaves it empty; default to daily suggestions.
+      // No longer asked; new profiles default to daily suggestions.
       recommendationFrequency: (draft.recommendationFrequency || 'daily') as RecommendationFrequency,
       onboardingComplete: true,
       createdAt: now,
@@ -294,15 +284,6 @@ function OnboardingFlow({ isEditMode }: { isEditMode: boolean }) {
             onNext={goNext}
           />
         )}
-        {step === 7 && (
-          <Step10Frequency
-            name={draft.name}
-            value={draft.recommendationFrequency}
-            onChange={(v) => update('recommendationFrequency', v)}
-            onNext={goNext}
-            canAdvance={canAdvance()}
-          />
-        )}
       </div>
     </OnboardingLayout>
   )
@@ -310,52 +291,33 @@ function OnboardingFlow({ isEditMode }: { isEditMode: boolean }) {
 
 // ─── Shared sub-components ────────────────────────────────────────────────────
 
-function StepHeading({
-  eyebrow,
-  title,
-  subtitle,
-}: {
-  eyebrow?: string
-  title: string
-  subtitle?: string
-}) {
+function StepHeading({ title, subtitle }: { title: string; subtitle?: string }) {
   return (
     <div className="mb-8">
-      {eyebrow && (
-        <p className="text-text-primary/50 text-xs font-medium uppercase tracking-ultra-wide mb-3">
-          {eyebrow}
-        </p>
-      )}
-      <h2 className="font-display text-3xl sm:text-4xl font-medium text-text-primary leading-tight mb-3">
+      <h2 className="font-display text-3xl sm:text-4xl font-medium text-text-primary leading-tight text-balance">
         {title}
       </h2>
-      {subtitle && (
-        <p className="text-text-muted text-base leading-relaxed">{subtitle}</p>
-      )}
+      {subtitle && <p className="mt-3 text-text-muted text-base leading-relaxed">{subtitle}</p>}
     </div>
   )
 }
 
+// The one footer every step uses. The last step finishes with "Build my Kloset".
 function StepActions({
   onNext,
-  canAdvance,
+  canAdvance = true,
   nextLabel = 'Continue',
-  loading = false,
+  final = false,
 }: {
   onNext: () => void
-  canAdvance: boolean
+  canAdvance?: boolean
   nextLabel?: string
-  loading?: boolean
+  final?: boolean
 }) {
   return (
     <div className="mt-10">
-      <Button
-        size="lg"
-        onClick={onNext}
-        disabled={!canAdvance}
-        loading={loading}
-        className="group"
-      >
+      <Button size="lg" onClick={onNext} disabled={!canAdvance} className="group">
+        {final && <HangerIcon size={16} />}
         {nextLabel}
         <ArrowRight
           size={16}
@@ -423,10 +385,7 @@ function Step1Name({
 }) {
   return (
     <div>
-      <StepHeading
-        eyebrow="Welcome"
-        title="What should we call you?"
-      />
+      <StepHeading title="What should we call you?" />
       <TextInput
         autoFocus
         placeholder="Your name"
@@ -469,26 +428,21 @@ function Step2Age({
   onNext: () => void
 }) {
   const [age, setAge] = useState(value ? RANGE_START_AGE[value] : DEFAULT_AGE)
+  const next = () => {
+    onChange(ageToRange(age))
+    onNext()
+  }
 
   return (
     <div>
-      <StepHeading eyebrow="About you" title="How old are you?" />
-      <p className="text-center text-7xl sm:text-8xl font-light text-text-primary tabular-nums leading-none mb-6" aria-live="polite">
-        {age}
-      </p>
-      <AgeRuler value={age} min={MIN_AGE} max={MAX_AGE} onChange={setAge} />
-      <StepActions
-        onNext={() => {
-          onChange(ageToRange(age))
-          onNext()
-        }}
-        canAdvance
-      />
+      <StepHeading title="How old are you?" subtitle="So we suggest pieces and brands that suit you." />
+      <AgeRuler value={age} min={MIN_AGE} max={MAX_AGE} onChange={setAge} onEnter={next} />
+      <StepActions onNext={next} />
     </div>
   )
 }
 
-// Step 3 — Occupation (pick a tile, which moves on by itself, or type your own)
+// Step 3 — Occupation, optional (pick a tile, which moves on by itself, or type your own)
 function Step3Occupation({
   value,
   onChange,
@@ -500,11 +454,10 @@ function Step3Occupation({
 }) {
   const isPreset = occupationOptions.some((opt) => opt.label === value)
   const [custom, setCustom] = useState(isPreset ? '' : value)
-  const canAdvance = custom.trim() !== '' || isPreset
 
   return (
     <div>
-      <StepHeading eyebrow="Your life" title="What do you do?" />
+      <StepHeading title="What do you do?" subtitle="Kaia plans outfits around your days." />
       <div className={TILE_GRID}>
         {occupationOptions.map((opt) => (
           <OptionTile
@@ -528,10 +481,10 @@ function Step3Occupation({
             setCustom(e.target.value)
             onChange(e.target.value)
           }}
-          onKeyDown={(e) => e.key === 'Enter' && canAdvance && onNext()}
+          onKeyDown={(e) => e.key === 'Enter' && onNext()}
         />
       </div>
-      <StepActions onNext={onNext} canAdvance={canAdvance} />
+      <StepActions onNext={onNext} />
     </div>
   )
 }
@@ -594,11 +547,7 @@ function Step4Catalogue({
 
   return (
     <div>
-      <StepHeading
-        eyebrow="Your taste"
-        title="Pick pieces you'd wear"
-        subtitle="Tap what you like. We'll show more like it."
-      />
+      <StepHeading title="Pick pieces you’d wear" subtitle="Tap what you like and we’ll show more like it." />
 
       {status !== 'ok' && !grid.length && (
         <p className="py-8 text-center text-sm text-text-muted">Couldn’t load pieces right now. <button type="button" onClick={() => void retry()} className="underline underline-offset-4">Try again</button>, or continue without picks.</p>
@@ -619,7 +568,7 @@ function Step4Catalogue({
                 'relative aspect-[3/4] overflow-hidden rounded-2xl transition-all duration-200 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-butter-yellow',
                 // A soft placeholder until the photo arrives, so the grid never looks empty.
                 isLoaded ? 'bg-white' : 'animate-pulse bg-text-primary/10',
-                isSelected ? 'scale-[0.95] ring-2 ring-[#355E3B] ring-offset-2 ring-offset-warm-cream' : 'hover:scale-[0.98]'
+                isSelected ? 'scale-[0.95] ring-2 ring-butter-yellow ring-offset-2 ring-offset-warm-cream' : 'hover:scale-[0.98]'
               )}
             >
               <img
@@ -644,8 +593,8 @@ function Step4Catalogue({
                 }}
               />
               {isSelected && (
-                <span className="absolute right-2 top-2 flex h-6 w-6 items-center justify-center rounded-full bg-[#355E3B] shadow-soft">
-                  <Check size={13} className="text-white" />
+                <span className="absolute right-2 top-2 flex h-6 w-6 items-center justify-center rounded-full bg-butter-yellow shadow-soft">
+                  <Check size={13} className="text-warm-cream" />
                 </span>
               )}
             </button>
@@ -656,35 +605,52 @@ function Step4Catalogue({
 
       {!loading && grid.length > 0 && (
         <div className="mt-6 flex justify-center">
-          <button type="button" onClick={() => void loadMore()} className="rounded-full border border-text-primary/20 px-5 py-2 text-xs text-text-primary hover:bg-text-primary/5">Show more</button>
+          <button type="button" onClick={() => void loadMore()} className="rounded-full border border-text-primary/15 px-5 py-2.5 text-sm text-text-primary transition-colors hover:border-text-primary/40">Show more pieces</button>
         </div>
       )}
 
-      <div className="mt-8 flex flex-col sm:flex-row items-start gap-4">
-        <Button size="lg" onClick={onNext} className="group">
-          {selected.length > 0 ? `Continue with ${selected.length} ${selected.length === 1 ? 'pick' : 'picks'}` : 'Continue'}
-          <ArrowRight size={16} className="transition-transform duration-200 group-hover:translate-x-1" />
-        </Button>
-        {selected.length === 0 && (
-          <button onClick={onNext} className="text-text-muted hover:text-text-primary text-sm underline underline-offset-4 transition-colors">
-            Skip for now
-          </button>
-        )}
-      </div>
+      <StepActions onNext={onNext} nextLabel={selected.length > 0 ? `Continue with ${selected.length} ${selected.length === 1 ? 'pick' : 'picks'}` : 'Continue'} />
     </div>
   )
 }
 
-// "Brands you like": round brand bubbles, Spotify-artist style. Suggestions
-// lean on age and who they shop for; any brand can be searched and picked.
-// Saved as favourite brands, which Shop shows first under its search.
-const BUBBLE_COLOURS = ['#355E3B', '#6B4E71', '#8C5A3C', '#2F4858', '#9C6644', '#4A5D23', '#7A3B4F', '#3D5A80']
-const nameHash = (name: string) => [...name].reduce((sum, ch) => sum + ch.charCodeAt(0), 0)
-const bubbleColour = (name: string) => BUBBLE_COLOURS[nameHash(name) % BUBBLE_COLOURS.length]
-// Bubbles come in three sizes, so the field looks loose and alive rather than a grid.
-const BUBBLE_SIZES = ['h-[84px] w-[84px] text-xs', 'h-[100px] w-[100px] text-sm', 'h-[116px] w-[116px] text-sm']
+// Step 4 — Who they shop for, optional. Picking one moves on by itself.
+function Step9Gender({
+  value,
+  onChange,
+  onNext,
+}: {
+  value: string
+  onChange: (v: UserProfile['genderStylePreference']) => void
+  onNext: () => void
+}) {
+  return (
+    <div>
+      <StepHeading title="Which clothes should we show you?" />
+      <div className="grid grid-cols-3 gap-3">
+        {genderStyleOptions.map((opt) => (
+          <OptionTile
+            key={opt.value}
+            label={opt.label}
+            selected={value === opt.value}
+            onClick={() => {
+              onChange(opt.value)
+              setTimeout(onNext, 250)
+            }}
+          />
+        ))}
+      </div>
+      <StepActions onNext={onNext} />
+    </div>
+  )
+}
 
-// Spotify-style brand bubbles: tap one and a few brands like it pop in beside it.
+// Step 6 — Brands they like, optional and last. The same chips as every other
+// question: suggestions lean on age and who they shop for, tapping one slips a few
+// similar brands in right after it, and any brand can be searched. Saved as
+// favourite brands, which Shop shows first.
+const BRAND_STEP = 24
+
 function StepBrands({
   selected,
   ageRange,
@@ -701,9 +667,7 @@ function StepBrands({
   const [query, setQuery] = useState('')
   // Brands brought in by tapping another, keyed by the brand that was tapped.
   const [revealed, setRevealed] = useState<Record<string, string[]>>({})
-  // A first field of brands for their age; "Show more brands" keeps adding
-  // (the rest of their age's list, then other ages', then every brand we know).
-  const BRAND_STEP = 24
+  // Their age's list first; "Show more brands" adds other ages', then every brand we know.
   const [shownCount, setShownCount] = useState(BRAND_STEP)
   const allSuggested = useMemo(() => {
     const base = suggestedBrandsFor(ageRange, audience)
@@ -714,7 +678,7 @@ function StepBrands({
   const field = useMemo(() => {
     const out: string[] = []
     const add = (name: string) => { if (!out.some((other) => brandKey(other) === brandKey(name))) out.push(name) }
-    // Tapped bubbles stay where they are; brands picked by search join at the front.
+    // Tapped chips stay where they are; brands picked by search join at the front.
     const searched = selected.filter((brand) => !suggested.some((other) => brandKey(other) === brandKey(brand)))
     for (const name of [...searched, ...suggested]) {
       add(name)
@@ -738,143 +702,57 @@ function StepBrands({
 
   return (
     <div>
-      <StepHeading eyebrow="Your brands" title="Brands you like" subtitle="Tap the ones you like, and we’ll show you more like them." />
-      <label className="mb-6 flex items-center gap-2 border-b border-text-primary/15 px-1 py-2 text-text-muted focus-within:border-text-primary/50">
-        <Search size={15} strokeWidth={1.5} />
-        <input value={query} onChange={(event) => setQuery(event.target.value)} type="search" placeholder="Search any brand" aria-label="Search brands" className="min-w-0 flex-1 bg-transparent text-sm text-text-primary placeholder:text-text-muted focus:outline-none" />
+      <StepHeading title="Brands you like" subtitle="Tap a few and we’ll suggest similar ones. They show first when you shop." />
+      <label className="mb-6 flex items-center gap-3 rounded-full border border-text-primary/15 bg-surface px-5 py-3 text-text-muted transition-colors focus-within:border-text-primary/50">
+        <Search size={16} strokeWidth={1.5} />
+        <input
+          value={query}
+          onChange={(event) => setQuery(event.target.value)}
+          type="search"
+          placeholder="Search any brand"
+          aria-label="Search brands"
+          className="min-w-0 flex-1 bg-transparent text-sm text-text-primary placeholder:text-text-muted focus:outline-none"
+        />
       </label>
-      <div className="flex flex-wrap items-center justify-center gap-x-2 gap-y-3 py-2">
+      <div className="flex flex-wrap gap-2.5">
         {shown.map((name) => {
           const on = isSelected(name)
-          const hash = nameHash(name)
           return (
-            <div key={name} className="motion-safe:animate-bubble-float" style={{ animationDelay: `${-(hash % 7)}s`, animationDuration: `${6 + (hash % 4)}s` }}>
-              <button
-                type="button"
-                onClick={() => tap(name)}
-                aria-pressed={on}
-                className={clsx(
-                  'relative flex items-center justify-center rounded-full px-2 text-center font-medium leading-tight text-white shadow-soft transition-transform duration-300 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-butter-yellow',
-                  BUBBLE_SIZES[on ? 2 : hash % 3],
-                  on ? 'scale-105 ring-2 ring-butter-yellow ring-offset-2 ring-offset-warm-cream' : 'hover:scale-[1.04]',
-                  newlyRevealed.has(brandKey(name)) && 'motion-safe:animate-bubble-in',
-                )}
-                style={{ backgroundColor: bubbleColour(name) }}
-              >
-                <span className="line-clamp-2 break-words">{name}</span>
-                {on && <span className="absolute right-1 top-1 flex h-6 w-6 items-center justify-center rounded-full bg-butter-yellow text-dark-purple"><Check size={13} /></span>}
-              </button>
-            </div>
+            <button
+              key={name}
+              type="button"
+              onClick={() => tap(name)}
+              aria-pressed={on}
+              className={clsx(
+                'inline-flex items-center gap-1.5 rounded-full border px-4 py-2.5 text-sm font-medium transition-colors duration-200',
+                'focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-butter-yellow focus-visible:ring-offset-2 focus-visible:ring-offset-warm-cream',
+                on
+                  ? 'bg-dark-purple text-butter-yellow border-dark-purple shadow-soft'
+                  : 'bg-surface text-text-primary border-text-primary/15 hover:border-text-primary/40',
+                newlyRevealed.has(brandKey(name)) && 'motion-safe:animate-fade-in'
+              )}
+            >
+              {on && <Check size={14} aria-hidden />}
+              {name}
+            </button>
           )
         })}
       </div>
+      {typed && shown.length === 0 && <p className="text-sm text-text-muted">No brands match “{typed}”.</p>}
       {!typed && shownCount < allSuggested.length && (
-        <div className="mt-4 flex justify-center">
-          <button type="button" onClick={() => setShownCount((count) => count + BRAND_STEP)} className="rounded-full border border-text-primary/20 px-5 py-2 text-xs text-text-primary hover:bg-text-primary/5">Show more brands</button>
-        </div>
-      )}
-      <div className="mt-8 flex flex-col sm:flex-row items-start gap-4">
-        <Button size="lg" onClick={onNext} className="group">
-          {selected.length > 0 ? `Continue with ${selected.length} ${selected.length === 1 ? 'brand' : 'brands'}` : 'Continue'}
-          <ArrowRight size={16} className="transition-transform duration-200 group-hover:translate-x-1" />
-        </Button>
-        {selected.length === 0 && (
-          <button onClick={onNext} className="text-text-muted hover:text-text-primary text-sm underline underline-offset-4 transition-colors">
-            Skip for now
-          </button>
-        )}
-      </div>
-    </div>
-  )
-}
-
-// Step 9 — Gender style preference
-function Step9Gender({
-  value,
-  onChange,
-  onNext,
-}: {
-  value: string
-  onChange: (v: UserProfile['genderStylePreference']) => void
-  onNext: () => void
-}) {
-  return (
-    <div>
-      <StepHeading
-        eyebrow="Optional"
-        title="Which way do you dress?"
-      />
-      <div className="flex flex-wrap gap-3">
-        {genderStyleOptions.map((opt) => (
-          <SelectChip
-            key={opt.value}
-            label={opt.label}
-            selected={value === opt.value}
-            onClick={() => {
-              onChange(opt.value as UserProfile['genderStylePreference'])
-              setTimeout(onNext, 250)
-            }}
-          />
-        ))}
-      </div>
-      <div className="mt-10">
         <button
-          onClick={onNext}
-          className="text-text-muted hover:text-text-primary text-sm underline underline-offset-4 transition-colors"
+          type="button"
+          onClick={() => setShownCount((count) => count + BRAND_STEP)}
+          className="mt-5 text-sm text-text-muted underline underline-offset-4 transition-colors hover:text-text-primary"
         >
-          Skip
+          Show more brands
         </button>
-      </div>
-    </div>
-  )
-}
-
-// Step 10 — Frequency (pick one)
-function Step10Frequency({
-  name,
-  value,
-  onChange,
-  onNext,
-  canAdvance,
-}: {
-  name: string
-  value: string
-  onChange: (v: RecommendationFrequency) => void
-  onNext: () => void
-  canAdvance: boolean
-}) {
-  return (
-    <div>
-      <StepHeading
-        eyebrow="Almost done"
-        title={`How often should we suggest outfits, ${name.split(' ')[0]}?`}
+      )}
+      <StepActions
+        onNext={onNext}
+        final
+        nextLabel={selected.length > 0 ? `Build my Kloset with ${selected.length} ${selected.length === 1 ? 'brand' : 'brands'}` : 'Build my Kloset'}
       />
-      <div className="grid grid-cols-2 gap-3">
-        {frequencyOptions.map((opt) => (
-          <OptionTile
-            key={opt.value}
-            label={opt.label}
-            icon={opt.icon}
-            selected={value === opt.value}
-            onClick={() => onChange(opt.value)}
-          />
-        ))}
-      </div>
-      <div className="mt-10">
-        <Button
-          size="lg"
-          onClick={onNext}
-          disabled={!canAdvance}
-          className="group"
-        >
-          <HangerIcon size={16} />
-          Build My Kloset
-          <ArrowRight
-            size={16}
-            className="transition-transform duration-200 group-hover:translate-x-1"
-          />
-        </Button>
-      </div>
     </div>
   )
 }

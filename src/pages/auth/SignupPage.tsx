@@ -2,6 +2,7 @@ import { useState, type FormEvent } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
 import { Eye, EyeOff, ArrowRight } from 'lucide-react'
 import { supabase } from '@/lib/supabase'
+import { emailError, normaliseEmail } from '@/lib/email'
 import { Button } from '@/components/ui/Button'
 import { GoogleSignInButton } from '@/components/ui/GoogleSignInButton'
 
@@ -20,6 +21,11 @@ export function SignupPage() {
     e.preventDefault()
     setError(null)
 
+    const invalidEmail = emailError(email)
+    if (invalidEmail) {
+      setError(invalidEmail)
+      return
+    }
     if (password !== confirmPassword) {
       setError('Passwords do not match.')
       return
@@ -32,7 +38,7 @@ export function SignupPage() {
     setLoading(true)
 
     const { data, error } = await supabase.auth.signUp({
-      email,
+      email: normaliseEmail(email),
       password,
       options: {
         emailRedirectTo: `${window.location.origin}/onboarding`,
@@ -41,7 +47,8 @@ export function SignupPage() {
 
     if (error) {
       console.error('[signup] failed', error.message)
-      setError(error.message)
+      // The database's own email check (supabase/email_validation.sql) surfaces as a generic save error.
+      setError(/database error/i.test(error.message) ? 'Enter a valid email address, like name@example.com.' : error.message)
       setLoading(false)
       return
     }

@@ -382,7 +382,7 @@ export function WardrobePage() {
 
         {/* Content */}
         {closetItems.length === 0 ? isMainCollection ? (
-          <EmptyState onAdd={openAdd} onLoadSamples={() => void handleAddSamples()} onStyleMe={() => navigate('/stylist')} />
+          <EmptyState onAdd={openAdd} onLoadSamples={() => void handleAddSamples()} onStyleMe={() => navigate('/stylist?mode=outfit')} />
         ) : (
           <EmptySubsetState closetName={activeCollection?.name ?? 'this Kloset'} mainKlosetName={mainKlosetName} onAddFromMain={openMainPicker} onAddPiece={openAdd} />
         ) :
@@ -406,7 +406,7 @@ export function WardrobePage() {
             </div>}
             {closetItems.length < 3 && <div className="mb-4 flex items-center justify-between gap-3 border-y border-text-primary/10 py-3 text-sm text-text-muted">
               <span>Add a few more pieces for more complete outfit ideas.</span>
-              <button onClick={() => navigate('/stylist')} className="shrink-0 border border-text-primary/25 px-3 py-2 text-2xs font-medium uppercase tracking-widest text-text-primary hover:border-text-primary/50">Style me</button>
+              <button onClick={() => navigate('/stylist?mode=outfit')} className="shrink-0 border border-text-primary/25 px-3 py-2 text-2xs font-medium uppercase tracking-widest text-text-primary hover:border-text-primary/50">Style me</button>
             </div>}
 
             <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 xl:grid-cols-5 gap-x-4 sm:gap-x-5 gap-y-10">

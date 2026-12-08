@@ -25,6 +25,7 @@ import {
   type FriendMessage,
 } from '@/lib/friendService'
 import { compressImage } from '@/lib/imageStorage'
+import { emailError, normaliseEmail } from '@/lib/email'
 import { deleteWithUndo, isPendingDelete, notify } from '@/store/undoStore'
 import type { ClothingItem, Connection, Share, SharedPiece } from '@/types'
 
@@ -414,10 +415,15 @@ function FriendsTab({
   const handleAdd = async (e: React.FormEvent) => {
     e.preventDefault()
     if (!email.trim()) return
+    const invalidEmail = emailError(email)
+    if (invalidEmail) {
+      setNote({ tone: 'err', text: invalidEmail })
+      return
+    }
     setSending(true)
     setNote(null)
     try {
-      const result = await sendFriendRequest(email, myId)
+      const result = await sendFriendRequest(normaliseEmail(email), myId)
       setNote({ tone: 'ok', text: result === 'accepted' ? 'They’d already asked you, so you’re now friends.' : 'Request sent.' })
       setEmail('')
       await onAct(async () => {})

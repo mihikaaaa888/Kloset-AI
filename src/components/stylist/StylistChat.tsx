@@ -449,13 +449,10 @@ export function StylistChat({ initialPrompt, initialImageItemIds = [], onWhatToW
   const hasAddedFromChat = addedShopIds.size > 0
 
   return (
-    <div className="flex gap-8 h-full">
-      <aside className="hidden md:block w-60 shrink-0">
-        <ChatHistory className="sticky top-24 max-h-[calc(100vh-8rem)]" />
-      </aside>
-
+    // On desktop the stylist page's side rail shows the chat history; smaller screens open it as a drawer.
+    <div className="flex flex-1 flex-col">
       {historyOpen && (
-        <div className="fixed inset-0 z-50 md:hidden" role="dialog" aria-label="Chat history">
+        <div className="fixed inset-0 z-50 lg:hidden" role="dialog" aria-label="Chat history">
           <button type="button" aria-label="Close chat history" className="absolute inset-0 bg-scrim/50" onClick={() => setHistoryOpen(false)} />
           <div className="absolute inset-y-0 left-0 flex w-72 max-w-[85%] flex-col bg-warm-cream p-4 pt-20 shadow-lifted">
             <ChatHistory className="min-h-0 flex-1" onPick={() => setHistoryOpen(false)} />
@@ -464,14 +461,14 @@ export function StylistChat({ initialPrompt, initialImageItemIds = [], onWhatToW
       )}
 
     <div className="flex flex-col flex-1 min-w-0 min-h-[60vh]">
-      <button type="button" onClick={() => setHistoryOpen(true)} className="mb-3 flex items-center gap-1.5 self-start text-xs text-text-muted transition-colors hover:text-text-primary md:hidden">
+      <button type="button" onClick={() => setHistoryOpen(true)} className="mb-3 flex items-center gap-1.5 self-start text-xs text-text-muted transition-colors hover:text-text-primary lg:hidden">
         <History size={13} /> Chat history
       </button>
 
       {/* ── Message list or empty state ── */}
       <div className="flex-1 overflow-y-auto space-y-4 pb-4">
         {isEmpty ? (
-          <EmptyState onPrompt={() => startDailyOutfitPrompt()} />
+          <EmptyState name={profile?.name} onPrompt={() => startDailyOutfitPrompt()} />
         ) : (
           <>
             {messages.map((msg, i) => (
@@ -1167,22 +1164,26 @@ function TypingIndicator() {
   )
 }
 
-function EmptyState({ onPrompt }: { onPrompt: (p: string) => void }) {
+// Kaia's welcome: who she is, then a few ways to start, laid out to fill the column.
+function EmptyState({ name, onPrompt }: { name?: string; onPrompt: (p: string) => void }) {
+  const firstName = name?.trim().split(' ')[0]
   return (
-    <div className="flex flex-col items-center py-8">
-      <div className="w-14 h-14 rounded-full bg-dark-purple flex items-center justify-center mb-4">
-        <HangerIcon size={22} className="text-butter-yellow" />
+    <div className="flex flex-col py-6 lg:py-12">
+      <div className="mb-6 flex h-14 w-14 items-center justify-center rounded-full bg-butter-yellow text-warm-cream shadow-soft">
+        <HangerIcon size={24} />
       </div>
-      <h3 className="font-display text-xl font-medium text-text-primary mb-1">Meet Kaia</h3>
-      <p className="text-text-muted text-sm text-center max-w-xs mb-8">
-        Your personal stylist. Send a photo of your look for her take, or ask her to shop for what you need. {KAIA_DAILY_MESSAGES} messages a day.
+      <h1 className="font-display text-3xl lg:text-5xl font-medium leading-tight text-text-primary text-balance">
+        {firstName ? `Hi ${firstName}, I’m Kaia.` : 'Hi, I’m Kaia.'}
+      </h1>
+      <p className="mt-3 max-w-xl text-base leading-relaxed text-text-muted">
+        Your personal stylist. Send a photo of your look for my take, or ask me to plan an outfit or shop for what you need. {KAIA_DAILY_MESSAGES} messages a day.
       </p>
-      <div className="w-full space-y-2">
+      <div className="mt-10 flex flex-wrap gap-3">
         {SUGGESTED_PROMPTS.map((p) => (
           <button
             key={p}
             onClick={() => onPrompt(p)}
-            className="w-full text-left px-4 py-3 rounded-2xl bg-surface border border-text-primary/10 text-sm text-text-primary hover:border-text-primary/30 hover:bg-text-primary/3 transition-all duration-200"
+            className="rounded-2xl border border-text-primary/10 bg-surface px-5 py-4 text-left text-sm leading-snug text-text-primary transition-all duration-200 hover:border-text-primary/30 hover:shadow-soft active:scale-[0.99] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-butter-yellow"
           >
             {p}
           </button>
