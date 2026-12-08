@@ -2,7 +2,8 @@ import { useCallback, useEffect, useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
 import { Camera, Check, Loader2, Trash2, X } from 'lucide-react'
 import { clsx } from 'clsx'
-import { analyzeImage, type ClothingAnalysis } from '@/lib/analyzeImage'
+import { analyzeImage, detectOutfitPieces, type ClothingAnalysis } from '@/lib/analyzeImage'
+import { cropPhotoToBounds } from '@/lib/fashionParsing'
 import { saveImage } from '@/lib/imageStorage'
 import { SCAN_CATEGORIES, categoryFromAnalysis, itemFromScan } from '@/lib/scanItem'
 import type { ClothingCategory, ClothingItem } from '@/types'
@@ -23,6 +24,30 @@ interface ScanPiece {
   category: ClothingCategory | null
   /** Name and type came from cutting up a photo: tagging may improve them. */
   guessed?: boolean
+  /** A whole camera frame: crop it to the held-up piece before tagging. */
+  fromCamera?: boolean
+}
+
+const VALID_CATEGORIES = new Set<string>(SCAN_CATEGORIES.map((c) => c.value))
+
+/**
+ * The piece(s) being held up in a camera frame, each as a tight crop of its
+ * box (no person, as far as the box allows). Null when nothing is clearly
+ * held up or detection fails: the whole frame is kept then.
+ */
+async function cropHeldPieces(frame: Blob, onWait: (seconds: number | null) => void): Promise<PhotoPiece[] | null> {
+  try {
+    const held = (await detectOutfitPieces(frame, onWait)).filter((piece) => piece.held)
+    if (!held.length) return null
+    return await Promise.all(held.map(async (piece) => ({
+      blob: await cropPhotoToBounds(frame, piece.box),
+      category: VALID_CATEGORIES.has(piece.category) ? piece.category as ClothingCategory : undefined,
+      name: piece.name,
+    })))
+  } catch (error) {
+    console.warn('[scanner] could not find the held-up piece; keeping the whole frame', error)
+    return null
+  }
 }
 
 /** A piece cropped from an uploaded photo, to review with the others. */
@@ -164,7 +189,7 @@ export function WardrobeScanner({ open, onClose, onSaveItems, photoPieces }: {
     window.setTimeout(() => setFlash(false), 180)
     canvas.toBlob((blob) => {
       if (!blob) return
-      const piece: ScanPiece = { key: crypto.randomUUID(), blob, previewUrl: URL.createObjectURL(blob), status: 'queued', analysis: null, name: '', category: null }
+      const piece: ScanPiece = { key: crypto.randomUUID(), blob, previewUrl: URL.createObjectURL(blob), status: 'queued', analysis: null, name: '', category: null, fromCamera: true }
       console.log('[scanner] captured piece', { bytes: blob.size })
       setPieces((current) => [...current, piece])
     }, 'image/jpeg', 0.88)
@@ -206,7 +231,29 @@ export function WardrobeScanner({ open, onClose, onSaveItems, photoPieces }: {
     const next = pieces.find((piece) => piece.status === 'queued')
     if (!next) return
     setPieces((current) => current.map((piece) => piece.key === next.key ? { ...piece, status: 'tagging' } : piece))
-    analyzeImage(next.blob, setWaitSeconds)
+    const tag = async () => {
+      let blob = next.blob
+      if (next.fromCamera) {
+        // Camera frames show the person holding the piece: keep just the piece.
+        const held = await cropHeldPieces(next.blob, setWaitSeconds)
+        if (held?.length) {
+          const [first, ...more] = held
+          blob = first.blob
+          const previewUrl = URL.createObjectURL(first.blob)
+          // Two pieces held up at once: the second one is tagged next.
+          const extra: ScanPiece[] = more.map((piece) => ({ key: crypto.randomUUID(), blob: piece.blob, previewUrl: URL.createObjectURL(piece.blob), status: 'queued', analysis: null, name: piece.name ?? '', category: piece.category ?? null, guessed: true }))
+          console.log('[scanner] cropped to held-up piece', { pieces: held.length })
+          URL.revokeObjectURL(next.previewUrl)
+          setPieces((current) => {
+            const index = current.findIndex((piece) => piece.key === next.key)
+            if (index < 0) return current
+            return [...current.slice(0, index), { ...current[index], blob: first.blob, previewUrl, fromCamera: false }, ...extra, ...current.slice(index + 1)]
+          })
+        }
+      }
+      return analyzeImage(blob, setWaitSeconds)
+    }
+    tag()
       .then((analysis) => {
         setPieces((current) => current.map((piece) => piece.key === next.key ? {
           ...piece,
