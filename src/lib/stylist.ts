@@ -92,24 +92,35 @@ export function categoryFromName(item: ClothingItem): ClothingItem['category'] {
 }
 // A piece saved without tags has no colours, so colour matching skipped it.
 // Read them from its name ("Brown Pants", "Light blue jeans") instead.
+// Colour words in a piece's name → Kloset's palette (src/lib/colourUtils.ts).
+// Order matters: the first match wins and is used up, so "hot pink" isn't
+// also "pink" and "light blue" isn't also "blue".
 const NAME_COLOURS: Array<[RegExp, string]> = [
-  [/dusty rose/, 'Dusty Rose'], [/forest green/, 'Forest Green'], [/sky blue|light blue|baby blue|powder blue/, 'Sky Blue'],
+  [/dusty rose/, 'Dusty Rose'], [/forest green|bottle green/, 'Forest Green'], [/hot pink|fuchsia|magenta/, 'Hot Pink'],
+  [/denim blue|mid.?wash|medium.?wash|washed denim|blue washed|washed blue/, 'Denim Blue'],
+  [/sky blue|light blue|baby blue|powder blue|light.?wash/, 'Sky Blue'], [/dark.?wash/, 'Navy'],
   [/navy/, 'Navy'], [/charcoal/, 'Charcoal'], [/camel/, 'Camel'], [/\btan\b/, 'Tan'], [/cream|ivory|off.?white/, 'Cream'],
-  [/beige|nude/, 'Beige'], [/blush|\bpink/, 'Blush'], [/burgundy|maroon|wine|\bred\b/, 'Burgundy'], [/olive|khaki/, 'Olive'],
-  [/sage|mint/, 'Sage'], [/\bgreen/, 'Forest Green'], [/rust/, 'Rust'], [/terracotta|orange/, 'Terracotta'],
-  [/cobalt|\bblue/, 'Cobalt'], [/lavender|lilac/, 'Lavender'], [/plum|purple/, 'Plum'], [/gold|mustard|yellow/, 'Gold'],
+  [/beige|nude/, 'Beige'], [/blush|pale pink|light pink|baby pink|powder pink/, 'Blush'], [/\bpink/, 'Pink'],
+  [/burgundy|maroon|wine|oxblood/, 'Burgundy'], [/\bred\b|scarlet|crimson|cherry/, 'Red'], [/coral/, 'Coral'],
+  [/olive|khaki/, 'Olive'], [/sage|mint/, 'Sage'], [/lime/, 'Lime'], [/teal|turquoise/, 'Teal'], [/emerald|\bgreen/, 'Green'],
+  [/rust/, 'Rust'], [/terracotta/, 'Terracotta'], [/orange/, 'Orange'], [/mustard/, 'Mustard'], [/yellow|lemon/, 'Yellow'],
+  [/cobalt|royal blue|electric blue/, 'Cobalt'], [/\bblue/, 'Blue'], [/lavender|lilac/, 'Lavender'], [/plum/, 'Plum'],
+  [/purple|violet/, 'Purple'], [/gold/, 'Gold'],
   [/silver/, 'Silver'], [/brown|chocolate|coffee/, 'Brown'], [/gr[ae]y/, 'Grey'], [/black/, 'Black'], [/white/, 'White'],
 ]
 export function coloursFromName(name: string): string[] {
   let words = name.toLowerCase()
-  const found: string[] = []
+  const found: Array<{ colour: string; at: number }> = []
   for (const [pattern, colour] of NAME_COLOURS) {
-    if (!pattern.test(words)) continue
-    if (!found.includes(colour)) found.push(colour)
-    // Used up, so "light blue" doesn't also count as plain blue.
-    words = words.replace(new RegExp(pattern.source, 'g'), ' ')
+    const at = words.search(pattern)
+    if (at < 0) continue
+    if (!found.some((entry) => entry.colour === colour)) found.push({ colour, at })
+    // Used up (blanked to the same length, so positions hold), so "light blue"
+    // doesn't also count as plain blue.
+    words = words.replace(new RegExp(pattern.source, 'g'), (match) => ' '.repeat(match.length))
   }
-  return found.slice(0, 2)
+  // The colour named first leads: "Red & Navy" is red first.
+  return found.sort((a, b) => a.at - b.at).slice(0, 2).map((entry) => entry.colour)
 }
 
 // A short-sleeved, cap-sleeved or sleeveless cardigan (a knit button-up) is
