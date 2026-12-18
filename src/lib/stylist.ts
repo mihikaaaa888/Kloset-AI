@@ -579,6 +579,7 @@ const BOHO = /crochet|\bnet\b|netted|mesh|macrame|open.?knit|fringe|tassel|shell
 const BEACH_ACCESSORY = /shell|cowrie|puka|starfish|straw|raffia|rattan|wicker|crochet|woven|beaded|bead|flower|claw clip|sunglass|sun hat|bucket hat|anklet|scarf|gold|chain.?mail|metallic|mesh|cuff|bangle/
 // Beach glam for sunset and dinner: sequins, flower details, sheer ruffles.
 const BEACH_GLAM = /sequin|embellish|appliqu|flower|orchid|chiffon|sheer|organza|metallic|satin/
+const NOT_FOR_BEACH = /\bjeans?\b|denim|sneaker|trainer|samba|running|boot|sweater|jumper|\bknit\b|wool|hoodie|sweatshirt|turtleneck|blazer|tailored|puffer|coat|kurta|kurti|saree|sari\b|lehenga|salwar|anarkali|legging/
 const EVERYDAY = /legging|jeans|sweater|jumper|\bknit\b|boot|wool|turtleneck|roll.?neck|blazer|tailored|coat|puffer|sweatshirt|hoodie|t-?shirt|\btee\b|flare|jogger|cargo|denim jacket|shirt jacket/
 const WALKING_SHOES = /sneaker|trainer|samba|loafer|ballet|\bflats?\b|walking|mary.?jane/
 const WARM_WEAR = /sweater|jumper|knit|turtleneck|roll.?neck|wool|cashmere|thermal|fleece|coat|puffer|parka|padded|cardigan|long.?sleeve|boot/
@@ -1104,7 +1105,13 @@ function pickBest(
   colourConfig: ColourHarmonyConfig,
   feedback: RecommendationFeedback[],
 ): ClothingItem | null {
-  const candidates = items.filter((i) => i.category === category && allowedWith(i, request, selected))
+  const allowed = items.filter((i) => i.category === category && allowedWith(i, request, selected))
+  // At the beach, jeans, trainers, knits and Indian wear stay home whenever
+  // the Kloset has anything else for that slot (travel days keep comfort).
+  const beachy = request.setting === 'beach' && request.occasion !== 'travel'
+    ? allowed.filter((i) => !NOT_FOR_BEACH.test(`${i.name} ${i.subcategory ?? ''} ${i.material ?? ''}`.toLowerCase()))
+    : allowed
+  const candidates = beachy.length ? beachy : allowed
   if (candidates.length === 0) return null
   const learnedStyle = learnStyleFromWardrobe(items)
 
@@ -1145,6 +1152,8 @@ function pickBest(
     ? pool.filter((candidate) => candidate.score > -100 && poolBest - candidate.score <= reach && isOverlooked(candidate.item.id))
     : []
   const contenders = overlooked.length ? overlooked : shortlist
+  // Everything left in the pool scored as unsuitable: fall back to the best overall.
+  if (!contenders.length) return scored[0].item
   if (category === 'accessories' && contenders.length > 1) {
     return contenders[Math.floor(Math.random() * contenders.length)].item
   }
