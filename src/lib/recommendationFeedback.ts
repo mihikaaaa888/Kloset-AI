@@ -26,6 +26,8 @@ export interface RecommendationFeedback {
   combinationType?: string
   /** On a disliked outfit: true for the piece named as not fitting, false for the rest. */
   misfit?: boolean
+  /** For you's star rating, 1 (wouldn't wear it) to 5 (would wear it today). 1–2 are saved as a dislike, 4–5 as a like. */
+  stars?: number
   // 'daily-outfit': Home's outfit of the day; 'stylist-outfit': a What to wear result.
   // Both are rated whole outfits and weigh the same.
   // The rest are read from what people do rather than a thumbs up / down
