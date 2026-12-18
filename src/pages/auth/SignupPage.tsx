@@ -4,6 +4,7 @@ import { Eye, EyeOff, ArrowRight } from 'lucide-react'
 import { supabase } from '@/lib/supabase'
 import { emailError, normaliseEmail } from '@/lib/email'
 import { Button } from '@/components/ui/Button'
+import { Captcha, CAPTCHA_SITE_KEY } from '@/components/ui/Captcha'
 import { GoogleSignInButton } from '@/components/ui/GoogleSignInButton'
 
 export function SignupPage() {
@@ -15,6 +16,8 @@ export function SignupPage() {
   const [showPassword, setShowPassword] = useState(false)
   const [loading, setLoading] = useState(false)
   const [error, setError] = useState<string | null>(null)
+  const [captchaToken, setCaptchaToken] = useState<string | null>(null)
+  const [captchaKey, setCaptchaKey] = useState(0)
   const [success, setSuccess] = useState(false)
 
   const handleSubmit = async (e: FormEvent) => {
@@ -35,6 +38,10 @@ export function SignupPage() {
       return
     }
 
+    if (CAPTCHA_SITE_KEY && !captchaToken) {
+      setError('Please complete the security check.')
+      return
+    }
     setLoading(true)
 
     const { data, error } = await supabase.auth.signUp({
@@ -42,11 +49,14 @@ export function SignupPage() {
       password,
       options: {
         emailRedirectTo: `${window.location.origin}/onboarding`,
+        captchaToken: captchaToken ?? undefined,
       },
     })
 
     if (error) {
       console.error('[signup] failed', error.message)
+      setCaptchaToken(null)
+      setCaptchaKey((key) => key + 1) // the token is spent; get a fresh one
       // The database's own email check (supabase/email_validation.sql) surfaces as a generic save error.
       setError(/database error/i.test(error.message) ? 'Enter a valid email address, like name@example.com.' : error.message)
       setLoading(false)
@@ -57,6 +67,8 @@ export function SignupPage() {
     if (data.user && data.user.identities?.length === 0) {
       console.log('[signup] email already registered, no email sent')
       setError('An account with this email already exists. Sign in instead, or reset your password.')
+      setCaptchaToken(null)
+      setCaptchaKey((key) => key + 1) // the token is spent; get a fresh one
       setLoading(false)
       return
     }
@@ -177,6 +189,8 @@ export function SignupPage() {
               className="w-full px-4 py-3 rounded-xl bg-surface border border-text-primary/10 text-text-primary placeholder:text-text-muted/50 focus:outline-none focus:border-butter-yellow/50 focus:ring-1 focus:ring-butter-yellow/30 transition-all text-sm"
             />
           </div>
+
+          <Captcha key={captchaKey} onToken={setCaptchaToken} />
 
           <Button
             type="submit"

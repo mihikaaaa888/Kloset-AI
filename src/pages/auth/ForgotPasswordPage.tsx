@@ -4,11 +4,14 @@ import { ArrowLeft, ArrowRight } from 'lucide-react'
 import { supabase } from '@/lib/supabase'
 import { emailError, normaliseEmail } from '@/lib/email'
 import { Button } from '@/components/ui/Button'
+import { Captcha, CAPTCHA_SITE_KEY } from '@/components/ui/Captcha'
 
 export function ForgotPasswordPage() {
   const [email, setEmail] = useState('')
   const [loading, setLoading] = useState(false)
   const [error, setError] = useState<string | null>(null)
+  const [captchaToken, setCaptchaToken] = useState<string | null>(null)
+  const [captchaKey, setCaptchaKey] = useState(0)
   const [sent, setSent] = useState(false)
 
   const handleSubmit = async (e: FormEvent) => {
@@ -19,13 +22,20 @@ export function ForgotPasswordPage() {
       setError(invalidEmail)
       return
     }
+    if (CAPTCHA_SITE_KEY && !captchaToken) {
+      setError('Please complete the security check.')
+      return
+    }
     setLoading(true)
 
     const { error } = await supabase.auth.resetPasswordForEmail(normaliseEmail(email), {
       redirectTo: `${window.location.origin}/reset-password`,
+      captchaToken: captchaToken ?? undefined,
     })
 
     if (error) {
+      setCaptchaToken(null)
+      setCaptchaKey((key) => key + 1) // the token is spent; get a fresh one
       setError(error.message)
       setLoading(false)
       return
@@ -91,6 +101,8 @@ export function ForgotPasswordPage() {
                   className="w-full px-4 py-3 rounded-xl bg-surface border border-text-primary/10 text-text-primary placeholder:text-text-muted/50 focus:outline-none focus:border-butter-yellow/50 focus:ring-1 focus:ring-butter-yellow/30 transition-all text-sm"
                 />
               </div>
+
+              <Captcha key={captchaKey} onToken={setCaptchaToken} />
 
               <Button
                 type="submit"
