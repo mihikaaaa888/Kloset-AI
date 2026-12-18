@@ -111,7 +111,9 @@ function schedule(request: TripRequest): Slot[] {
 
   // Day 1 dresses for the journey (no setting): comfort and a layer, unless the note says otherwise.
   const firstNote = noteFor(1)
-  const looks: Slot[] = [firstNote ? fromNote(1, firstNote) : { label: 'Day 1: travel day', day: 1, occasion: 'travel' }]
+  // A beach or winter trip's travel days still lean that way (sandals and linen, or a warm layer).
+  const travelSetting: TripSetting | undefined = destination === 'beach' || destination === 'cold' ? destination : undefined
+  const looks: Slot[] = [firstNote ? fromNote(1, firstNote) : { label: 'Day 1: travel day', day: 1, occasion: 'travel', setting: travelSetting }]
   // Full days between arriving and the trip home.
   const fullDays = Math.max(1, days - (days > 2 ? 2 : 1))
   const special: Slot[] = []
@@ -235,7 +237,7 @@ export async function planTrip(
       if (result.suggestion) for (const { item } of result.suggestion.items) packed.set(item.id, item)
       looks.push({ ...slot, outfit: result.suggestion })
     } else {
-      looks.push({ label: `Day ${days}: travel home`, day: days, occasion: 'travel', outfit: looks[0].outfit })
+      looks.push({ label: `Day ${days}: travel home`, day: days, occasion: 'travel', setting: looks[0].setting, outfit: looks[0].outfit })
     }
   }
 
@@ -249,12 +251,18 @@ export async function planTrip(
 // A saved trip keeps the plan as it was (piece ids per look), with its dates,
 // so Home can show the same look on each day. Pieces deleted since are skipped.
 
+export type LookTime = 'morning' | 'afternoon' | 'evening' | 'night'
+export type LookDress = 'relaxed' | 'dressy'
+
 export interface SavedTripLook {
   /** Stable id for editing; older saves may not have one. */
   id?: string
   label: string
   setting?: TripSetting
   note?: string
+  /** When the look is for and how dressed up, if the user said. */
+  time?: LookTime
+  dress?: LookDress
   day: number | null
   occasion: Occasion
   itemIds: string[]

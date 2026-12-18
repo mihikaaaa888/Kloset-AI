@@ -7,8 +7,8 @@ import { OutfitResult } from '@/components/stylist/OutfitResult'
 import { Thumb, addDays, dateRange, shortDate } from '@/components/stylist/tripUi'
 import { buildOutfitNow, swapPiece, type OutfitItemResult, type OutfitSuggestion, type StyleRequest, type TripSetting, type WeatherCondition } from '@/lib/stylist'
 import {
-  DESTINATIONS, MAX_TRIP_NAME, localDateKey, piecesFor, tripTiming,
-  type SavedTrip, type TripDestination, type TripExtra, type TripGap, type TripPlan,
+  DESTINATIONS, MAX_NOTE, MAX_TRIP_NAME, localDateKey, piecesFor, tripTiming,
+  type LookDress, type LookTime, type SavedTrip, type TripDestination, type TripExtra, type TripGap, type TripPlan,
 } from '@/lib/tripPlanner'
 import { outfitSignalEvents, type OutfitSignal, type RecommendationFeedback } from '@/lib/recommendationFeedback'
 import { buildSearchQueries } from '@/lib/discoverFeed'
@@ -32,6 +32,8 @@ export interface DraftLook {
   day: number | null
   occasion: Occasion
   setting?: TripSetting
+  time?: LookTime
+  dress?: LookDress
   outfit: OutfitSuggestion | null
 }
 
@@ -75,9 +77,20 @@ const LOOK_KINDS: Array<{ label: string; occasion: Occasion; setting?: TripSetti
 
 const newId = () => (typeof crypto !== 'undefined' && 'randomUUID' in crypto ? crypto.randomUUID() : `${Date.now()}-${Math.random().toString(36).slice(2)}`)
 
-function requestFor(look: Pick<DraftLook, 'occasion' | 'setting'>, weather: WeatherCondition): StyleRequest {
-  return { occasion: look.occasion, setting: look.setting, weather, mood: DRESSY.includes(look.occasion) ? 'confident' : 'relaxed' }
+const COOLER: Record<WeatherCondition, WeatherCondition> = { hot: 'warm', warm: 'cool', cool: 'cold', cold: 'cold', rainy: 'rainy' }
+function requestFor(look: Pick<DraftLook, 'occasion' | 'setting' | 'time' | 'dress'>, weather: WeatherCondition): StyleRequest {
+  // "Dressed up" lifts a daytime look to an evening one; "relaxed" brings an evening look down.
+  const occasion: Occasion = look.dress === 'dressy' && look.occasion === 'casual' ? 'date-night'
+    : look.dress === 'relaxed' && look.occasion === 'date-night' ? 'casual'
+    : look.occasion
+  // Evenings and nights are cooler, so the look gets a layer.
+  const evening = look.time === 'evening' || look.time === 'night'
+  return { occasion, setting: look.setting, weather: evening ? COOLER[weather] : weather, mood: DRESSY.includes(occasion) ? 'confident' : 'relaxed' }
 }
+
+const TIME_LABEL: Record<LookTime, string> = { morning: 'Morning', afternoon: 'Afternoon', evening: 'Evening', night: 'Night' }
+const DRESS_LABEL: Record<LookDress, string> = { relaxed: 'Relaxed', dressy: 'Dressed up' }
+const BEACH_WORDS = /\b(beach|pool|swim|snorkel|boat|cruise|island|surf|shack|seaside|sea\b|yacht)/i
 
 /** A saved look's pieces as an outfit the outfit screen can show. */
 function outfitFromIds(look: { id: string; label: string; note?: string; occasion: Occasion; itemIds: string[] }, wardrobe: ClothingItem[], weather: WeatherCondition): OutfitSuggestion | null {
@@ -129,7 +142,7 @@ export function draftFromSaved(trip: SavedTrip, wardrobe: ClothingItem[]): TripD
     notes: trip.notes,
     looks: trip.looks.map((look, index) => {
       const id = look.id ?? `look-${index}`
-      return { id, label: look.label, note: look.note, day: look.day, occasion: look.occasion, setting: look.setting, outfit: outfitFromIds({ ...look, id }, wardrobe, trip.weather) }
+      return { id, label: look.label, note: look.note, day: look.day, occasion: look.occasion, setting: look.setting, time: look.time, dress: look.dress, outfit: outfitFromIds({ ...look, id }, wardrobe, trip.weather) }
     }),
     gaps: trip.gaps,
     reminders: trip.reminders,
@@ -157,6 +170,8 @@ export function draftToSaved(draft: TripDraft): Omit<SavedTrip, 'id' | 'createdA
       label: look.label,
       setting: look.setting,
       note: look.note,
+      time: look.time,
+      dress: look.dress,
       day: look.day,
       occasion: look.occasion,
       itemIds: look.outfit ? look.outfit.items.map(({ item }) => item.id) : [],
@@ -338,6 +353,17 @@ function DayView({ dayKey, date, draft, onChange, items, profile, feedback, user
   onBack: () => void
 }) {
   const [adding, setAdding] = useState(false)
+  const [kind, setKind] = useState<(typeof LOOK_KINDS)[number] | null>(null)
+  const [what, setWhat] = useState('')
+  const [time, setTime] = useState<LookTime | null>(null)
+  const [where, setWhere] = useState<'beach' | 'town' | null>(null)
+  const [dress, setDress] = useState<LookDress | null>(null)
+  const chooseKind = (next: (typeof LOOK_KINDS)[number]) => {
+    setKind(next)
+    setTime(next.occasion === 'date-night' ? 'evening' : null)
+    setWhere(null)
+    setDress(null)
+  }
   const looks = draft.looks.filter((look) => (dayKey === 'any' ? look.day === null : look.day === dayKey))
   const notes = looks.map((look) => look.note).filter((note): note is string => Boolean(note))
 
@@ -347,8 +373,17 @@ function DayView({ dayKey, date, draft, onChange, items, profile, feedback, user
 
   const addLook = async (kind: (typeof LOOK_KINDS)[number]) => {
     setAdding(true)
-    const setting = kind.setting === 'place' ? draft.destination : kind.setting
-    const look: DraftLook = { id: newId(), label: kind.label, day: dayKey === 'any' ? null : dayKey, occasion: kind.occasion, setting, outfit: null }
+    const note = what.trim().replace(/\s+/g, ' ').slice(0, MAX_NOTE) || undefined
+    // Where it is beats the trip's place: a beach dinner on a city break.
+    const setting: TripSetting | undefined = where === 'beach' || (note && BEACH_WORDS.test(note)) ? 'beach'
+      : where === 'town' ? 'city'
+      : kind.setting === 'place' ? draft.destination
+      : kind.occasion === 'travel' && (draft.destination === 'beach' || draft.destination === 'cold') ? draft.destination
+      : kind.setting
+    const look: DraftLook = {
+      id: newId(), label: kind.label, note, day: dayKey === 'any' ? null : dayKey, occasion: kind.occasion, setting,
+      time: time ?? undefined, dress: dress ?? undefined, outfit: null,
+    }
     // Pieces already packed first, so a new look adds as little as possible.
     const packedIds = new Set(packListOf(draft).map((item) => item.id))
     const packed = items.filter((item) => packedIds.has(item.id))
@@ -356,6 +391,8 @@ function DayView({ dayKey, date, draft, onChange, items, profile, feedback, user
       const fromPacked = packed.length >= 3 ? await buildOutfitNow(requestFor(look, draft.weather), packed, profile, draft.looks.length, feedback) : null
       const result = fromPacked?.suggestion ? fromPacked : await buildOutfitNow(requestFor(look, draft.weather), items, profile, draft.looks.length, feedback)
       onChange({ ...draft, looks: [...draft.looks, { ...look, outfit: result.suggestion }] })
+      setKind(null)
+      setWhat('')
     } finally {
       setAdding(false)
     }
@@ -380,7 +417,9 @@ function DayView({ dayKey, date, draft, onChange, items, profile, feedback, user
           <section key={look.id} aria-label={look.label}>
             <div className="mb-4 flex items-center justify-between gap-3 border-b border-text-primary/10 pb-2">
               <p className="text-xs font-semibold uppercase tracking-[0.14em] text-text-muted">
-                Look {index + 1} · {look.label.replace(/^Day \d+:?\s*/, '') || look.note || OCCASION_NAME[look.occasion] || 'Daytime'}
+                Look {index + 1} · {look.note || look.label.replace(/^Day \d+:?\s*/, '') || OCCASION_NAME[look.occasion] || 'Daytime'}
+                {look.time && ` · ${TIME_LABEL[look.time]}`}
+                {look.dress && ` · ${DRESS_LABEL[look.dress]}`}
               </p>
               <button type="button" onClick={() => removeLook(look.id)} className="inline-flex items-center gap-1.5 text-xs text-text-muted hover:text-text-primary">
                 <Trash2 size={13} />
@@ -395,21 +434,86 @@ function DayView({ dayKey, date, draft, onChange, items, profile, feedback, user
       <section aria-label="Add a look" className="mt-14 max-w-3xl rounded-3xl border border-dashed border-text-primary/20 p-5">
         <h2 className="flex items-center gap-2 font-serif text-xl text-text-primary"><Plus size={18} /> {looks.length ? 'Add another look' : 'Add a look'}</h2>
         <div className="mt-3 flex flex-wrap gap-2">
-          {LOOK_KINDS.map((kind) => (
-            <button
-              key={kind.label}
-              type="button"
-              disabled={adding}
-              onClick={() => void addLook(kind)}
-              className="rounded-full border border-text-primary/15 bg-surface px-4 py-2.5 text-sm font-medium text-text-primary transition-colors hover:border-text-primary/40 disabled:opacity-50"
-            >
-              {kind.label}
-            </button>
+          {LOOK_KINDS.map((option) => (
+            <Pick key={option.label} on={kind?.label === option.label} disabled={adding} onClick={() => chooseKind(option)}>{option.label}</Pick>
           ))}
         </div>
-        {adding && <p className="mt-2 text-xs text-text-muted">Putting a look together…</p>}
+        {kind && (
+          <form
+            className="mt-5 space-y-4 border-t border-text-primary/10 pt-4"
+            onSubmit={(event) => { event.preventDefault(); void addLook(kind) }}
+          >
+            <label className="block">
+              <span className="mb-1.5 block text-sm font-medium text-text-primary">What’s it for?</span>
+              <input
+                value={what}
+                onChange={(event) => setWhat(event.target.value)}
+                maxLength={MAX_NOTE}
+                placeholder={WHAT_FOR[kind.label] ?? 'e.g. lunch with friends'}
+                className="w-full rounded-2xl border border-text-primary/15 bg-surface px-4 py-2.5 text-sm text-text-primary placeholder:text-text-muted focus:border-text-primary/40 focus:outline-none"
+              />
+            </label>
+            <Choice label="When?">
+              {(Object.keys(TIME_LABEL) as LookTime[]).map((option) => (
+                <Pick key={option} on={time === option} onClick={() => setTime(time === option ? null : option)}>{TIME_LABEL[option]}</Pick>
+              ))}
+            </Choice>
+            {kind.occasion !== 'travel' && kind.occasion !== 'gym' && (
+              <Choice label="Where?">
+                <Pick on={where === 'beach'} onClick={() => setWhere(where === 'beach' ? null : 'beach')}>Beach or pool</Pick>
+                <Pick on={where === 'town'} onClick={() => setWhere(where === 'town' ? null : 'town')}>In town</Pick>
+              </Choice>
+            )}
+            {(kind.occasion === 'casual' || kind.occasion === 'date-night') && (
+              <Choice label="How dressed up?">
+                {(Object.keys(DRESS_LABEL) as LookDress[]).map((option) => (
+                  <Pick key={option} on={dress === option} onClick={() => setDress(dress === option ? null : option)}>{DRESS_LABEL[option]}</Pick>
+                ))}
+              </Choice>
+            )}
+            <div className="flex flex-wrap gap-3">
+              <Button type="submit" disabled={adding}>{adding ? 'Putting a look together…' : 'Put the look together'}</Button>
+              <button type="button" onClick={() => setKind(null)} className="text-sm text-text-muted hover:text-text-primary">Cancel</button>
+            </div>
+          </form>
+        )}
       </section>
     </div>
+  )
+}
+
+const WHAT_FOR: Record<string, string> = {
+  Daytime: 'e.g. brunch by the water',
+  'Evening out': 'e.g. sunset dinner at the beach shack',
+  Function: 'e.g. sangeet at the hotel',
+  Active: 'e.g. morning hike',
+  Work: 'e.g. client lunch',
+  Travel: 'e.g. evening flight home',
+}
+
+function Choice({ label, children }: { label: string; children: React.ReactNode }) {
+  return (
+    <div>
+      <span className="mb-1.5 block text-sm font-medium text-text-primary">{label}</span>
+      <div className="flex flex-wrap gap-2">{children}</div>
+    </div>
+  )
+}
+
+function Pick({ on, disabled, onClick, children }: { on: boolean; disabled?: boolean; onClick: () => void; children: React.ReactNode }) {
+  return (
+    <button
+      type="button"
+      aria-pressed={on}
+      disabled={disabled}
+      onClick={onClick}
+      className={clsx(
+        'rounded-full border px-4 py-2 text-sm font-medium transition-colors disabled:opacity-50',
+        on ? 'border-dark-purple bg-dark-purple text-butter-yellow shadow-soft' : 'border-text-primary/15 bg-surface text-text-primary hover:border-text-primary/40',
+      )}
+    >
+      {children}
+    </button>
   )
 }
 
