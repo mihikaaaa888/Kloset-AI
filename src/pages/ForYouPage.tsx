@@ -347,7 +347,7 @@ function TastePanel({ taste }: { taste: ReturnType<typeof learnTasteProfile> }) 
   return (
     <aside aria-live="polite" aria-label="Your taste so far" className="rounded-3xl border border-text-primary/10 bg-surface p-6 lg:sticky lg:top-28">
       <h2 className="font-display text-2xl text-text-primary">Your taste so far</h2>
-      <p className="mt-1 text-xs text-text-muted">From {taste.ratedCount} rating{taste.ratedCount === 1 ? '' : 's'}: swipes here and thumbs on your daily outfit.</p>
+      <p className="mt-1 text-xs text-text-muted">From {taste.ratedCount} rating{taste.ratedCount === 1 ? '' : 's'}: swipes here, thumbs on outfits, and looks you saved or wore.</p>
 
       {!hasLoves && !hasAvoids ? (
         <p className="mt-5 text-sm leading-relaxed text-text-muted">

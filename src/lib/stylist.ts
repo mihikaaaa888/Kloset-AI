@@ -92,24 +92,35 @@ export function categoryFromName(item: ClothingItem): ClothingItem['category'] {
 }
 // A piece saved without tags has no colours, so colour matching skipped it.
 // Read them from its name ("Brown Pants", "Light blue jeans") instead.
+// Colour words in a piece's name → Kloset's palette (src/lib/colourUtils.ts).
+// Order matters: the first match wins and is used up, so "hot pink" isn't
+// also "pink" and "light blue" isn't also "blue".
 const NAME_COLOURS: Array<[RegExp, string]> = [
-  [/dusty rose/, 'Dusty Rose'], [/forest green/, 'Forest Green'], [/sky blue|light blue|baby blue|powder blue/, 'Sky Blue'],
+  [/dusty rose/, 'Dusty Rose'], [/forest green|bottle green/, 'Forest Green'], [/hot pink|fuchsia|magenta/, 'Hot Pink'],
+  [/denim blue|mid.?wash|medium.?wash|washed denim|blue washed|washed blue/, 'Denim Blue'],
+  [/sky blue|light blue|baby blue|powder blue|light.?wash/, 'Sky Blue'], [/dark.?wash/, 'Navy'],
   [/navy/, 'Navy'], [/charcoal/, 'Charcoal'], [/camel/, 'Camel'], [/\btan\b/, 'Tan'], [/cream|ivory|off.?white/, 'Cream'],
-  [/beige|nude/, 'Beige'], [/blush|\bpink/, 'Blush'], [/burgundy|maroon|wine|\bred\b/, 'Burgundy'], [/olive|khaki/, 'Olive'],
-  [/sage|mint/, 'Sage'], [/\bgreen/, 'Forest Green'], [/rust/, 'Rust'], [/terracotta|orange/, 'Terracotta'],
-  [/cobalt|\bblue/, 'Cobalt'], [/lavender|lilac/, 'Lavender'], [/plum|purple/, 'Plum'], [/gold|mustard|yellow/, 'Gold'],
+  [/beige|nude/, 'Beige'], [/blush|pale pink|light pink|baby pink|powder pink/, 'Blush'], [/\bpink/, 'Pink'],
+  [/burgundy|maroon|wine|oxblood/, 'Burgundy'], [/\bred\b|scarlet|crimson|cherry/, 'Red'], [/coral/, 'Coral'],
+  [/olive|khaki/, 'Olive'], [/sage|mint/, 'Sage'], [/lime/, 'Lime'], [/teal|turquoise/, 'Teal'], [/emerald|\bgreen/, 'Green'],
+  [/rust/, 'Rust'], [/terracotta/, 'Terracotta'], [/orange/, 'Orange'], [/mustard/, 'Mustard'], [/yellow|lemon/, 'Yellow'],
+  [/cobalt|royal blue|electric blue/, 'Cobalt'], [/\bblue/, 'Blue'], [/lavender|lilac/, 'Lavender'], [/plum/, 'Plum'],
+  [/purple|violet/, 'Purple'], [/gold/, 'Gold'],
   [/silver/, 'Silver'], [/brown|chocolate|coffee/, 'Brown'], [/gr[ae]y/, 'Grey'], [/black/, 'Black'], [/white/, 'White'],
 ]
 export function coloursFromName(name: string): string[] {
   let words = name.toLowerCase()
-  const found: string[] = []
+  const found: Array<{ colour: string; at: number }> = []
   for (const [pattern, colour] of NAME_COLOURS) {
-    if (!pattern.test(words)) continue
-    if (!found.includes(colour)) found.push(colour)
-    // Used up, so "light blue" doesn't also count as plain blue.
-    words = words.replace(new RegExp(pattern.source, 'g'), ' ')
+    const at = words.search(pattern)
+    if (at < 0) continue
+    if (!found.some((entry) => entry.colour === colour)) found.push({ colour, at })
+    // Used up (blanked to the same length, so positions hold), so "light blue"
+    // doesn't also count as plain blue.
+    words = words.replace(new RegExp(pattern.source, 'g'), (match) => ' '.repeat(match.length))
   }
-  return found.slice(0, 2)
+  // The colour named first leads: "Red & Navy" is red first.
+  return found.sort((a, b) => a.at - b.at).slice(0, 2).map((entry) => entry.colour)
 }
 
 // A short-sleeved, cap-sleeved or sleeveless cardigan (a knit button-up) is
@@ -117,6 +128,14 @@ export function coloursFromName(name: string): string[] {
 const CARDIGAN_AS_TOP = /(short|cap|half)[- ]?sleeve[ds]?\b.*cardigan|sleeveless.*cardigan|cardigan top|knit(ted)? button.?(up|down|front)|button.?(up|down|front) knit/
 function isCardiganTop(item: ClothingItem) {
   return CARDIGAN_AS_TOP.test(`${item.name} ${item.subcategory ?? ''}`.toLowerCase())
+}
+
+function weekendAsCasual(item: ClothingItem): ClothingItem {
+  if (!item.occasions.includes('weekend')) return item
+  return { ...item, occasions: [...new Set(item.occasions.map((occasion) => occasion === 'weekend' ? 'casual' as const : occasion))] }
+}
+function asCasualNotWeekend(request: StyleRequest): StyleRequest {
+  return request.occasion === 'weekend' ? { ...request, occasion: 'casual' } : request
 }
 
 function withNamedCategory(item: ClothingItem): ClothingItem {
@@ -249,7 +268,10 @@ export async function generateOutfit(
   /** The person's saved outfits, to draw on (see prepareSavedOutfits). */
   savedOutfits: Outfit[] = [],
 ): Promise<StylistEngineResult> {
-  wardrobe = wardrobe.map(withNamedCategory)
+  // Weekend is retired: it's casual. Older requests and pieces tagged weekend count as casual.
+  request = asCasualNotWeekend(request)
+  wardrobe = wardrobe.map((item) => withNamedCategory(weekendAsCasual(item)))
+  if (pinnedItem) pinnedItem = weekendAsCasual(pinnedItem)
   if (pinnedItem) pinnedItem = withNamedCategory(pinnedItem)
   // Simulate network latency for a realistic feel
   await new Promise((r) => setTimeout(r, 900 + Math.random() * 500))
@@ -311,6 +333,8 @@ export async function swapPiece(
   feedback: RecommendationFeedback[] = [],
   triedIds: string[] = [],
 ): Promise<OutfitSuggestion | null> {
+  request = asCasualNotWeekend(request)
+  wardrobe = wardrobe.map(weekendAsCasual)
   const index = suggestion.items.findIndex((result) => result.item.id === itemId)
   if (index < 0) return null
   const { role } = suggestion.items[index]
@@ -786,6 +810,108 @@ function hidesWaist(item: ClothingItem) {
 
 const WARM_SHORTS = /\bwool|tweed|leather|corduroy|\bcord\b|\bknit|fleece|velvet|suede|bouc|felt|flannel/
 
+/** The hard rules: whether a piece may go in an outfit with the pieces already picked. */
+// A cosy printed knit (a varsity logo, a bird motif) is a casual piece: it
+// clashes with a leather, satin or sequin skirt, whose edge or shine it fights.
+// Stripes are classic and fine with anything.
+const PRINT_WORDS = /print|graphic|motif|logo|slogan|varsity|intarsia|novelty|embroider|applique|cartoon|character/
+function isCasualPrintKnit(piece: ClothingItem) {
+  const words = `${piece.name} ${piece.subcategory ?? ''} ${piece.material ?? ''} ${piece.construction ?? ''}`.toLowerCase()
+  if (piece.category !== 'tops' && piece.category !== 'outerwear') return false
+  if (!/sweater|jumper|pullover|sweatshirt|knit|cardigan|hoodie|crochet/.test(words)) return false
+  return PRINT_WORDS.test(words) || ['floral', 'abstract', 'animal-print', 'geometric'].includes(piece.pattern)
+}
+function isDressySkirt(piece: ClothingItem) {
+  const words = `${piece.name} ${piece.subcategory ?? ''} ${piece.material ?? ''}`.toLowerCase()
+  return (piece.category === 'bottoms' || piece.category === 'dresses') && /skirt/.test(words)
+    && /leather|faux|\bpu\b|vinyl|latex|satin|sequin|velvet/.test(words)
+}
+
+// Colours that read as a mistake together:
+// - two reds: a red with any other red-family piece (red pants with maroon
+//   shoes, a red top with a rust bag). A near-match looks like a failed match,
+//   and older photos often tagged true reds as Burgundy or Rust anyway. Any
+//   piece counts, shoes and bags included.
+// - brown with grey or charcoal: muddy, on the clothes and shoes.
+// - more than one colour on the clothes and shoes (green sweater, maroon
+//   shoes: "Christmas"). Neutrals and denim don't count, and a bag or jewellery
+//   can still add one accent.
+const RED_FAMILY = /^(red|coral|burgundy|maroon|wine|oxblood|rust|terracotta)$/i
+const isRed = (piece: ClothingItem) => piece.colour.slice(0, 2).some((c) => RED_FAMILY.test(c.trim()))
+const mainColourIs = (pattern: RegExp) => (piece: ClothingItem) => piece.category !== 'accessories' && pattern.test((piece.colour[0] ?? '').trim())
+const isBrown = mainColourIs(/^(brown|chocolate)$/i)
+const isGrey = mainColourIs(/^(grey|gray|charcoal)$/i)
+const NEUTRAL_MAIN = /^(black|white|off white|ivory|navy|charcoal|grey|gray|cream|beige|tan|camel|brown|silver|gold|denim blue)$/i
+/** The piece's colour as a colour (not a neutral), or null. Denim counts as neutral whatever its wash. */
+function accentColour(piece: ClothingItem): string | null {
+  if (piece.category === 'accessories') return null
+  const main = (piece.colour[0] ?? '').trim().toLowerCase()
+  if (!main || NEUTRAL_MAIN.test(main)) return null
+  if (/denim|jeans/.test(`${piece.name} ${piece.subcategory ?? ''} ${piece.material ?? ''}`.toLowerCase())) return null
+  return main
+}
+// A busy print (wavy, floral, abstract, animal, geometric) is the outfit's
+// statement: everything else on the clothes and shoes stays neutral. Stripes
+// and checks are classics and don't count.
+function isBusyPrint(piece: ClothingItem): boolean {
+  if (piece.category === 'accessories') return false
+  const words = `${piece.name} ${piece.subcategory ?? ''}`.toLowerCase()
+  return ['floral', 'abstract', 'animal-print', 'geometric'].includes(piece.pattern) || /\bprint(ed)?\b|wavy|swirl|zebra|leopard|paisley|psychedelic/.test(words)
+}
+function coloursClash(item: ClothingItem, selected: ClothingItem[]): boolean {
+  if ((isBusyPrint(item) && selected.some((piece) => accentColour(piece) !== null))
+    || (accentColour(item) !== null && selected.some(isBusyPrint))) return true
+  if (isRed(item) && selected.some(isRed)) return true
+  if ((isBrown(item) && selected.some(isGrey)) || (isGrey(item) && selected.some(isBrown))) return true
+  const accent = accentColour(item)
+  return accent !== null && selected.some((piece) => { const other = accentColour(piece); return other !== null && other !== accent })
+}
+
+function allowedWith(i: ClothingItem, request: StyleRequest, selected: ClothingItem[]): boolean {
+  const category = i.category
+  if ((isCasualPrintKnit(i) && selected.some(isDressySkirt)) || (isDressySkirt(i) && selected.some(isCasualPrintKnit))) return false
+  if (coloursClash(i, selected)) return false
+  if (isBusinessMeetingRequest(request) && isUnsuitableForBusinessMeeting(i)) return false
+  if (unsuitableFor(i, request.occasion)) return false
+  // A kurta or kurti goes with palazzos, straight pants, jeans or a long skirt, not a mini.
+  const isKurta = (piece: ClothingItem) => /kurt[ai]|tunic/.test(`${piece.name} ${piece.subcategory ?? ''}`.toLowerCase())
+  const isMini = (piece: ClothingItem) => /\bmini\b|short skirt|skort|shorts?\b/.test(`${piece.name} ${piece.subcategory ?? ''}`.toLowerCase())
+  if ((isKurta(i) && selected.some(isMini)) || (isMini(i) && selected.some(isKurta))) return false
+  if (isPrint(i) && selected.some(isPrint)) return false
+  if ((hasDefinedWaist(i) && selected.some(hidesWaist)) || (hidesWaist(i) && selected.some(hasDefinedWaist))) return false
+  const details = `${i.name} ${i.subcategory ?? ''} ${i.material ?? ''} ${i.construction ?? ''}`.toLowerCase()
+  // Keep linen out of cold-weather outfit recommendations.
+  if (['cold', 'cool'].includes(request.weather) && /\blinen\b/.test(details)) return false
+  // Shorts on cool, cold or rainy days only in a warm fabric (wool, tweed,
+  // leather, corduroy, knit), worn like a winter skirt; never cotton or linen ones.
+  const isShorts = (piece: ClothingItem) => piece.category === 'bottoms' && /\bshorts?\b|skort/.test(`${piece.name} ${piece.subcategory ?? ''}`.toLowerCase())
+    && !WARM_SHORTS.test(`${piece.name} ${piece.subcategory ?? ''} ${piece.material ?? ''} ${piece.construction ?? ''}`.toLowerCase())
+  if (['cold', 'cool', 'rainy'].includes(request.weather) && isShorts(i)) return false
+  // A sweater says it's cold: never summer shorts with a sweater, or a sweater with them.
+  const isSweaterTop = (piece: ClothingItem) => isStandaloneWoolen(piece) || isCardiganTop(piece) || /sweater|jumper|pullover|sweatshirt|hoodie|fleece/.test(`${piece.name} ${piece.subcategory ?? ''}`.toLowerCase())
+  if ((isShorts(i) && selected.some(isSweaterTop)) || (isSweaterTop(i) && selected.some(isShorts))) return false
+  // Warm and hot days: no sweaters, sweater tops, sweatshirts or warm knits
+  // (a knitted cami, tank, strapless or crochet top, or a knit polo, is fine), and nothing tagged winter-only.
+  if ((request.weather === 'hot' || request.weather === 'warm') && ['tops', 'outerwear', 'dresses'].includes(category)) {
+    const warmKnit = isStandaloneWoolen(i) || isCardiganTop(i) || /sweater|jumper|pullover|cardigan|sweatshirt|hoodie|fleece|wool|cashmere|turtleneck|roll.?neck|\bknit/.test(details)
+    const summerKnit = /sleeveless|cami|tank|halter|tube|crochet|strappy|strapless|bandeau|off.?shoulder|polo|waffle|\bshirt\b/.test(details)
+      // A fitted knit vest top is sleeveless; a sweater vest is still a sweater.
+      || (/\bvest\b/.test(details) && !/sweater vest|cable|chunky/.test(details))
+    if (warmKnit && (!summerKnit || /cable|chunky/.test(details))) return false
+    if (i.seasons.length && !i.seasons.some((season) => season === 'summer' || season === 'spring' || season === 'all-season')) return false
+  }
+  if (category === 'outerwear') {
+    const hasTurtleneck = selected.some((piece) => piece.category === 'tops'
+      && /turtleneck|roll.?neck|high.?neck/.test(`${piece.name} ${piece.subcategory ?? ''} ${piece.neckline_closure ?? ''}`.toLowerCase()))
+    // A turtleneck is the base top; only a coat or substantial jacket may go over it.
+    const substantialJacket = /\bjacket\b/.test(details)
+      && (/heavy|padded|puffer|insulated|winter|oversized|thick|quilted/.test(details) || i.seasons.includes('winter'))
+    if (hasTurtleneck && !/coat|parka|puffer|overcoat|trench/.test(details) && !substantialJacket) return false
+    if (hasTurtleneck && /cardigan|sweater|sweatshirt|hoodie|vest/.test(details)) return false
+  }
+  return true
+}
+
 function pickBest(
   items: ClothingItem[],
   category: ClothingItem['category'],
@@ -796,48 +922,7 @@ function pickBest(
   colourConfig: ColourHarmonyConfig,
   feedback: RecommendationFeedback[],
 ): ClothingItem | null {
-  const candidates = items.filter((i) => {
-    if (i.category !== category) return false
-    if (isBusinessMeetingRequest(request) && isUnsuitableForBusinessMeeting(i)) return false
-    if (unsuitableFor(i, request.occasion)) return false
-    // A kurta or kurti goes with palazzos, straight pants, jeans or a long skirt, not a mini.
-    const isKurta = (piece: ClothingItem) => /kurt[ai]|tunic/.test(`${piece.name} ${piece.subcategory ?? ''}`.toLowerCase())
-    const isMini = (piece: ClothingItem) => /\bmini\b|short skirt|skort|shorts?\b/.test(`${piece.name} ${piece.subcategory ?? ''}`.toLowerCase())
-    if ((isKurta(i) && selected.some(isMini)) || (isMini(i) && selected.some(isKurta))) return false
-    if (isPrint(i) && selected.some(isPrint)) return false
-    if ((hasDefinedWaist(i) && selected.some(hidesWaist)) || (hidesWaist(i) && selected.some(hasDefinedWaist))) return false
-    const details = `${i.name} ${i.subcategory ?? ''} ${i.material ?? ''} ${i.construction ?? ''}`.toLowerCase()
-    // Keep linen out of cold-weather outfit recommendations.
-    if (['cold', 'cool'].includes(request.weather) && /\blinen\b/.test(details)) return false
-    // Shorts on cool, cold or rainy days only in a warm fabric (wool, tweed,
-    // leather, corduroy, knit), worn like a winter skirt; never cotton or linen ones.
-    const isShorts = (piece: ClothingItem) => piece.category === 'bottoms' && /\bshorts?\b|skort/.test(`${piece.name} ${piece.subcategory ?? ''}`.toLowerCase())
-      && !WARM_SHORTS.test(`${piece.name} ${piece.subcategory ?? ''} ${piece.material ?? ''} ${piece.construction ?? ''}`.toLowerCase())
-    if (['cold', 'cool', 'rainy'].includes(request.weather) && isShorts(i)) return false
-    // A sweater says it's cold: never summer shorts with a sweater, or a sweater with them.
-    const isSweaterTop = (piece: ClothingItem) => isStandaloneWoolen(piece) || isCardiganTop(piece) || /sweater|jumper|pullover|sweatshirt|hoodie|fleece/.test(`${piece.name} ${piece.subcategory ?? ''}`.toLowerCase())
-    if ((isShorts(i) && selected.some(isSweaterTop)) || (isSweaterTop(i) && selected.some(isShorts))) return false
-    // Warm and hot days: no sweaters, sweater tops, sweatshirts or warm knits
-    // (a knitted cami, tank, strapless or crochet top, or a knit polo, is fine), and nothing tagged winter-only.
-    if ((request.weather === 'hot' || request.weather === 'warm') && ['tops', 'outerwear', 'dresses'].includes(category)) {
-      const warmKnit = isStandaloneWoolen(i) || isCardiganTop(i) || /sweater|jumper|pullover|cardigan|sweatshirt|hoodie|fleece|wool|cashmere|turtleneck|roll.?neck|\bknit/.test(details)
-      const summerKnit = /sleeveless|cami|tank|halter|tube|crochet|strappy|strapless|bandeau|off.?shoulder|polo|waffle|\bshirt\b/.test(details)
-        // A fitted knit vest top is sleeveless; a sweater vest is still a sweater.
-        || (/\bvest\b/.test(details) && !/sweater vest|cable|chunky/.test(details))
-      if (warmKnit && (!summerKnit || /cable|chunky/.test(details))) return false
-      if (i.seasons.length && !i.seasons.some((season) => season === 'summer' || season === 'spring' || season === 'all-season')) return false
-    }
-    if (category === 'outerwear') {
-      const hasTurtleneck = selected.some((piece) => piece.category === 'tops'
-        && /turtleneck|roll.?neck|high.?neck/.test(`${piece.name} ${piece.subcategory ?? ''} ${piece.neckline_closure ?? ''}`.toLowerCase()))
-      // A turtleneck is the base top; only a coat or substantial jacket may go over it.
-      const substantialJacket = /\bjacket\b/.test(details)
-        && (/heavy|padded|puffer|insulated|winter|oversized|thick|quilted/.test(details) || i.seasons.includes('winter'))
-      if (hasTurtleneck && !/coat|parka|puffer|overcoat|trench/.test(details) && !substantialJacket) return false
-      if (hasTurtleneck && /cardigan|sweater|sweatshirt|hoodie|vest/.test(details)) return false
-    }
-    return true
-  })
+  const candidates = items.filter((i) => i.category === category && allowedWith(i, request, selected))
   if (candidates.length === 0) return null
   const learnedStyle = learnStyleFromWardrobe(items)
 
@@ -1251,4 +1336,49 @@ function mockEngine(
   }
 
   return { suggestion }
+}
+
+// ─── Reviewing a finished outfit ──────────────────────────────────────────────
+
+export interface OutfitReview {
+  /** Mean score per piece, the way the engine ranks pieces (higher is better). */
+  score: number
+  /** Pieces a hard rule keeps out of an outfit with the ones before them. */
+  blocked: string[]
+}
+
+const REVIEW_ORDER: ClothingItem['category'][] = ['dresses', 'tops', 'bottoms', 'outerwear', 'shoes', 'accessories']
+const BLOCKED_PENALTY = -30
+
+/**
+ * How the engine would rate a whole outfit someone else put together, with no
+ * likes, saves or wear history: the rules alone. Used by the rated-outfit
+ * check (scripts/outfit-ratings.mjs) to see how often the rules agree with people.
+ */
+export function reviewOutfit(
+  pieces: ClothingItem[],
+  request: StyleRequest,
+  profile: UserProfile | null,
+  colourConfig: ColourHarmonyConfig,
+): OutfitReview {
+  savedPieces = new Set()
+  savedPairs = new Set()
+  favoured = new Set()
+  const ordered = [...pieces].sort((a, b) => REVIEW_ORDER.indexOf(a.category) - REVIEW_ORDER.indexOf(b.category))
+  const learnedStyle = learnStyleFromWardrobe(pieces)
+  const selected: ClothingItem[] = []
+  const blocked: string[] = []
+  let total = 0
+  for (const piece of ordered) {
+    // A piece a hard rule keeps out would never be suggested: it counts as a
+    // big fixed penalty (and is named in `blocked`) instead of its own score.
+    if (!allowedWith(piece, request, selected)) {
+      blocked.push(piece.name)
+      total += BLOCKED_PENALTY
+    } else {
+      total += Math.max(-60, scoreItem(piece, request, profile, learnedStyle, selected, colourConfig, []))
+    }
+    selected.push(piece)
+  }
+  return { score: ordered.length ? total / ordered.length : 0, blocked }
 }

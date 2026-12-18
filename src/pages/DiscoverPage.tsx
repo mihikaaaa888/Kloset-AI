@@ -52,7 +52,10 @@ export function DiscoverPage() {
   const location = useLocation()
   const navigate = useNavigate()
   const filterRef = useRef<HTMLDivElement>(null)
-  const routeItem = (location.state as { completeWith?: ClothingItem } | null)?.completeWith
+  const routeState = location.state as { completeWith?: ClothingItem; search?: string } | null
+  const routeItem = routeState?.completeWith
+  // A search to start with, e.g. from What to wear when it runs out of looks.
+  const routeSearch = typeof routeState?.search === 'string' ? routeState.search.slice(0, 80) : ''
 
   const [mode, setMode] = useState<ShopMode>('buy')
   const [budget, setBudget] = useState<BudgetId>('any')
@@ -62,9 +65,9 @@ export function DiscoverPage() {
   const [brand, setBrand] = useState<string | null>(null)
   const [brandPickerOpen, setBrandPickerOpen] = useState(false)
   const [brandQuery, setBrandQuery] = useState('')
-  const [searchQuery, setSearchQuery] = useState('')
+  const [searchQuery, setSearchQuery] = useState(routeSearch)
   // Live search runs once typing pauses, not on every keystroke (each search costs a call).
-  const [liveSearch, setLiveSearch] = useState('')
+  const [liveSearch, setLiveSearch] = useState(routeSearch)
   useEffect(() => {
     const timer = window.setTimeout(() => setLiveSearch(searchQuery.trim()), 700)
     return () => window.clearTimeout(timer)
@@ -84,6 +87,10 @@ export function DiscoverPage() {
     setCompleteOpen(true)
     navigate(location.pathname, { replace: true, state: null })
   }, [routeItem, navigate, location.pathname])
+  // The starting search is in the box now; clear it so Back or a refresh doesn't re-run it.
+  useEffect(() => {
+    if (routeSearch) navigate(location.pathname, { replace: true, state: null })
+  }, [routeSearch, navigate, location.pathname])
 
   useEffect(() => {
     if (!filtersOpen) return

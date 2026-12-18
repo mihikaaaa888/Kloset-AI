@@ -18,6 +18,7 @@ export type Occasion =
   | 'casual'
   | 'formal'
   | 'date-night'
+  /** Retired: the same as casual. Kept so older pieces, outfits and links still read; the engine treats it as casual. */
   | 'weekend'
   | 'travel'
   | 'gym'

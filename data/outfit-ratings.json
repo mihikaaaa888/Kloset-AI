@@ -1,0 +1,935 @@
+{
+  "outfits": [
+    {
+      "id": "r001",
+      "rating": "good",
+      "occasion": "casual",
+      "weather": "cool",
+      "gender": "feminine",
+      "reasons": [
+        "navy and beige go together",
+        "baggy top balanced by straight, fitted pants"
+      ],
+      "notes": "Simple day out: brunch, coffee.",
+      "items": [
+        {
+          "category": "tops",
+          "subcategory": "sweater",
+          "name": "navy boat-neck balloon-sleeve sweater",
+          "colour": [
+            "Navy"
+          ],
+          "material": "knit",
+          "fit": "relaxed, ribbed fitted hem",
+          "pattern": "solid",
+          "neckline_closure": "boat neck"
+        },
+        {
+          "category": "bottoms",
+          "subcategory": "cargo pants",
+          "name": "beige straight-leg cargo pants",
+          "colour": [
+            "Beige"
+          ],
+          "material": "cotton",
+          "fit": "straight",
+          "pattern": "solid"
+        }
+      ]
+    },
+    {
+      "id": "r002",
+      "rating": "good",
+      "occasion": "casual",
+      "weather": "cool",
+      "gender": "feminine",
+      "reasons": [
+        "baggy top balanced by a fitted bottom",
+        "navy repeated across top and skirt",
+        "one pop of colour from the bag"
+      ],
+      "items": [
+        {
+          "category": "tops",
+          "subcategory": "sweater",
+          "name": "navy and white wide-stripe oversized sweater",
+          "colour": [
+            "Navy",
+            "White"
+          ],
+          "material": "knit",
+          "fit": "oversized",
+          "pattern": "striped"
+        },
+        {
+          "category": "bottoms",
+          "subcategory": "mini skirt",
+          "name": "dark indigo denim mini skirt",
+          "colour": [
+            "Navy"
+          ],
+          "material": "denim",
+          "fit": "fitted",
+          "pattern": "solid"
+        },
+        {
+          "category": "shoes",
+          "subcategory": "high-top sneakers",
+          "name": "white high-top sneakers with pink accents",
+          "colour": [
+            "White",
+            "Blush"
+          ],
+          "pattern": "solid"
+        },
+        {
+          "category": "accessories",
+          "subcategory": "shoulder bag",
+          "name": "red shoulder bag",
+          "colour": [
+            "Burgundy"
+          ],
+          "pattern": "solid"
+        }
+      ]
+    },
+    {
+      "id": "r003",
+      "rating": "good",
+      "occasion": "casual",
+      "weather": "warm",
+      "gender": "feminine",
+      "reasons": [
+        "fitted top balanced by baggy jeans",
+        "dark colour against light denim"
+      ],
+      "items": [
+        {
+          "category": "tops",
+          "subcategory": "sleeveless knit top",
+          "name": "black ribbed sleeveless mock-neck knit top",
+          "colour": [
+            "Black"
+          ],
+          "material": "rib knit",
+          "fit": "fitted",
+          "pattern": "solid",
+          "neckline_closure": "mock neck"
+        },
+        {
+          "category": "bottoms",
+          "subcategory": "wide-leg jeans",
+          "name": "light-wash baggy wide-leg jeans",
+          "colour": [
+            "Sky Blue"
+          ],
+          "material": "denim",
+          "fit": "baggy, wide-leg",
+          "pattern": "solid"
+        },
+        {
+          "category": "shoes",
+          "subcategory": "ballet flats",
+          "name": "silver metallic ballet flats",
+          "colour": [
+            "Silver"
+          ],
+          "pattern": "solid"
+        },
+        {
+          "category": "accessories",
+          "subcategory": "tote bag",
+          "name": "grey felt tote with navy stripe",
+          "colour": [
+            "Grey",
+            "Navy"
+          ],
+          "pattern": "solid"
+        }
+      ]
+    },
+    {
+      "id": "k001",
+      "source": "kloset-suggestion",
+      "rating": "ok",
+      "occasion": "formal",
+      "weather": "cool",
+      "gender": "feminine",
+      "reasons": [
+        "safe, not dressy enough for meetings"
+      ],
+      "notes": "Kloset's 'Modern Formal' suggestion. Fine for a regular office day; not for meetings.",
+      "items": [
+        {
+          "category": "tops",
+          "subcategory": "turtleneck sweater",
+          "name": "cream turtleneck sweater",
+          "colour": [
+            "Cream"
+          ],
+          "material": "knit",
+          "fit": "relaxed",
+          "pattern": "solid",
+          "neckline_closure": "turtleneck"
+        },
+        {
+          "category": "bottoms",
+          "subcategory": "flare pants",
+          "name": "black flare pants",
+          "colour": [
+            "Black"
+          ],
+          "fit": "fitted, flared",
+          "pattern": "solid"
+        },
+        {
+          "category": "shoes",
+          "subcategory": "mary jane flats",
+          "name": "silver double-strap flats",
+          "colour": [
+            "Silver"
+          ],
+          "pattern": "solid"
+        },
+        {
+          "category": "accessories",
+          "subcategory": "shoulder bag",
+          "name": "grey canvas bag with black trim and chain strap",
+          "colour": [
+            "Grey",
+            "Black"
+          ],
+          "pattern": "solid"
+        }
+      ]
+    },
+    {
+      "id": "k001w",
+      "source": "kloset-suggestion",
+      "rating": "good",
+      "occasion": "work",
+      "weather": "cool",
+      "gender": "feminine",
+      "reasons": [
+        "turtleneck with fitted pants",
+        "plays it safe for a regular office day"
+      ],
+      "notes": "Same look as k001, rated for an everyday office day.",
+      "items": [
+        {
+          "category": "tops",
+          "subcategory": "turtleneck sweater",
+          "name": "cream turtleneck sweater",
+          "colour": [
+            "Cream"
+          ],
+          "material": "knit",
+          "fit": "relaxed",
+          "pattern": "solid",
+          "neckline_closure": "turtleneck"
+        },
+        {
+          "category": "bottoms",
+          "subcategory": "flare pants",
+          "name": "black flare pants",
+          "colour": [
+            "Black"
+          ],
+          "fit": "fitted, flared",
+          "pattern": "solid"
+        },
+        {
+          "category": "shoes",
+          "subcategory": "mary jane flats",
+          "name": "silver double-strap flats",
+          "colour": [
+            "Silver"
+          ],
+          "pattern": "solid"
+        },
+        {
+          "category": "accessories",
+          "subcategory": "shoulder bag",
+          "name": "grey canvas bag with black trim and chain strap",
+          "colour": [
+            "Grey",
+            "Black"
+          ],
+          "pattern": "solid"
+        }
+      ]
+    },
+    {
+      "id": "k002",
+      "source": "kloset-suggestion",
+      "rating": "ok",
+      "occasion": "formal",
+      "weather": "cool",
+      "gender": "feminine",
+      "reasons": [
+        "safe, not dressy enough for meetings",
+        "stripes make it a bit more casual than k001"
+      ],
+      "notes": "Kloset suggestion for the same formal request as k001 (Try another). Fine for a regular office day; not for meetings.",
+      "items": [
+        {
+          "category": "tops",
+          "subcategory": "turtleneck top",
+          "name": "black and white striped fitted turtleneck top",
+          "colour": [
+            "Black",
+            "White"
+          ],
+          "material": "jersey",
+          "fit": "fitted",
+          "pattern": "striped",
+          "neckline_closure": "turtleneck"
+        },
+        {
+          "category": "bottoms",
+          "subcategory": "flare pants",
+          "name": "black flare pants",
+          "colour": [
+            "Black"
+          ],
+          "fit": "fitted, flared",
+          "pattern": "solid"
+        },
+        {
+          "category": "shoes",
+          "subcategory": "mary jane flats",
+          "name": "silver double-strap flats",
+          "colour": [
+            "Silver"
+          ],
+          "pattern": "solid"
+        },
+        {
+          "category": "accessories",
+          "subcategory": "shoulder bag",
+          "name": "grey canvas bag with black trim and chain strap",
+          "colour": [
+            "Grey",
+            "Black"
+          ],
+          "pattern": "solid"
+        }
+      ]
+    },
+    {
+      "id": "k002w",
+      "source": "kloset-suggestion",
+      "rating": "good",
+      "occasion": "work",
+      "weather": "cool",
+      "gender": "feminine",
+      "reasons": [
+        "turtleneck with fitted pants",
+        "plays it safe for a regular office day",
+        "slightly more casual than k001"
+      ],
+      "notes": "Same look as k002, rated for an everyday office day.",
+      "items": [
+        {
+          "category": "tops",
+          "subcategory": "turtleneck top",
+          "name": "black and white striped fitted turtleneck top",
+          "colour": [
+            "Black",
+            "White"
+          ],
+          "material": "jersey",
+          "fit": "fitted",
+          "pattern": "striped",
+          "neckline_closure": "turtleneck"
+        },
+        {
+          "category": "bottoms",
+          "subcategory": "flare pants",
+          "name": "black flare pants",
+          "colour": [
+            "Black"
+          ],
+          "fit": "fitted, flared",
+          "pattern": "solid"
+        },
+        {
+          "category": "shoes",
+          "subcategory": "mary jane flats",
+          "name": "silver double-strap flats",
+          "colour": [
+            "Silver"
+          ],
+          "pattern": "solid"
+        },
+        {
+          "category": "accessories",
+          "subcategory": "shoulder bag",
+          "name": "grey canvas bag with black trim and chain strap",
+          "colour": [
+            "Grey",
+            "Black"
+          ],
+          "pattern": "solid"
+        }
+      ]
+    },
+    {
+      "id": "k003",
+      "source": "kloset-suggestion",
+      "occasion": "casual",
+      "weather": "cool",
+      "gender": "feminine",
+      "rating": "good",
+      "reasons": [
+        "works for casual chic"
+      ],
+      "notes": "Kloset's 'Casual Chic' suggestion.",
+      "items": [
+        {
+          "category": "tops",
+          "subcategory": "sweater",
+          "name": "grey sweater",
+          "colour": [
+            "Grey"
+          ],
+          "material": "knit",
+          "pattern": "solid"
+        },
+        {
+          "category": "bottoms",
+          "subcategory": "leggings",
+          "name": "black high-waist leggings",
+          "colour": [
+            "Black"
+          ],
+          "fit": "fitted, high-waist",
+          "pattern": "solid"
+        },
+        {
+          "category": "shoes",
+          "subcategory": "sneakers",
+          "name": "maroon Samba sneakers",
+          "colour": [
+            "Burgundy",
+            "White"
+          ],
+          "material": "leather",
+          "pattern": "solid"
+        },
+        {
+          "category": "accessories",
+          "subcategory": "shoulder bag",
+          "name": "grey canvas bag with black trim and chain strap",
+          "colour": [
+            "Grey",
+            "Black"
+          ],
+          "pattern": "solid"
+        }
+      ]
+    },
+    {
+      "id": "k004",
+      "source": "kloset-suggestion",
+      "occasion": "casual",
+      "weather": "cool",
+      "gender": "feminine",
+      "rating": "bad",
+      "reasons": [
+        "casual printed sweater clashes with a leather mini skirt"
+      ],
+      "notes": "Kloset's 'Casual Chic' suggestion (Try another). 'Horrible'.",
+      "items": [
+        {
+          "category": "tops",
+          "subcategory": "sweater",
+          "name": "grey striped sweater with navy bird print",
+          "colour": [
+            "Grey",
+            "Navy"
+          ],
+          "material": "knit",
+          "pattern": "other"
+        },
+        {
+          "category": "bottoms",
+          "subcategory": "mini skirt",
+          "name": "black leather mini skirt",
+          "colour": [
+            "Black"
+          ],
+          "material": "leather",
+          "fit": "fitted",
+          "pattern": "solid"
+        },
+        {
+          "category": "shoes",
+          "subcategory": "sneakers",
+          "name": "maroon Samba sneakers",
+          "colour": [
+            "Burgundy",
+            "White"
+          ],
+          "material": "leather",
+          "pattern": "solid"
+        },
+        {
+          "category": "accessories",
+          "subcategory": "shoulder bag",
+          "name": "grey canvas bag with black trim and chain strap",
+          "colour": [
+            "Grey",
+            "Black"
+          ],
+          "pattern": "solid"
+        }
+      ]
+    },
+    {
+      "id": "k005",
+      "source": "kloset-suggestion",
+      "occasion": "casual",
+      "weather": "cool",
+      "gender": "feminine",
+      "rating": "good",
+      "reasons": [
+        "works for casual chic"
+      ],
+      "notes": "Kloset's 'Casual Chic' suggestion (Try another). Too many neutral suggestions for casual overall.",
+      "items": [
+        {
+          "category": "tops",
+          "subcategory": "turtleneck sweater",
+          "name": "cream turtleneck sweater",
+          "colour": [
+            "Cream"
+          ],
+          "material": "knit",
+          "fit": "relaxed",
+          "pattern": "solid",
+          "neckline_closure": "turtleneck"
+        },
+        {
+          "category": "bottoms",
+          "subcategory": "jeans",
+          "name": "black distressed jeans",
+          "colour": [
+            "Black"
+          ],
+          "material": "denim",
+          "pattern": "solid"
+        },
+        {
+          "category": "shoes",
+          "subcategory": "sneakers",
+          "name": "maroon Samba sneakers",
+          "colour": [
+            "Burgundy",
+            "White"
+          ],
+          "material": "leather",
+          "pattern": "solid"
+        },
+        {
+          "category": "accessories",
+          "subcategory": "shoulder bag",
+          "name": "grey canvas bag with black trim and chain strap",
+          "colour": [
+            "Grey",
+            "Black"
+          ],
+          "pattern": "solid"
+        }
+      ]
+    },
+    {
+      "id": "k006",
+      "source": "kloset-suggestion",
+      "occasion": "casual",
+      "weather": "cool",
+      "gender": "feminine",
+      "rating": "good",
+      "reasons": [
+        "works for casual chic"
+      ],
+      "notes": "Kloset's 'Casual Chic' suggestion.",
+      "items": [
+        {
+          "category": "tops",
+          "subcategory": "sweater",
+          "name": "white long-sleeve fitted knit sweater with button cuffs",
+          "colour": [
+            "White"
+          ],
+          "material": "knit",
+          "fit": "fitted",
+          "pattern": "solid"
+        },
+        {
+          "category": "bottoms",
+          "subcategory": "jeans",
+          "name": "blue washed denim jeans",
+          "colour": [
+            "Denim Blue"
+          ],
+          "material": "denim",
+          "fit": "straight",
+          "pattern": "solid"
+        },
+        {
+          "category": "shoes",
+          "subcategory": "sneakers",
+          "name": "white leather low-top sneakers",
+          "colour": [
+            "White"
+          ],
+          "material": "leather",
+          "pattern": "solid"
+        },
+        {
+          "category": "accessories",
+          "subcategory": "shoulder bag",
+          "name": "grey canvas bag with black trim and chain strap",
+          "colour": [
+            "Grey",
+            "Black"
+          ],
+          "pattern": "solid"
+        }
+      ]
+    },
+    {
+      "id": "k007",
+      "source": "kloset-suggestion",
+      "occasion": "casual",
+      "weather": "cool",
+      "gender": "feminine",
+      "rating": "good",
+      "reasons": [
+        "works for casual chic"
+      ],
+      "notes": "Kloset's 'Casual Chic' suggestion. A printed casual knit works with flare pants (compare k004).",
+      "items": [
+        {
+          "category": "tops",
+          "subcategory": "sweater",
+          "name": "pale pink open-knit sweater with varsity print",
+          "colour": [
+            "Blush",
+            "Navy"
+          ],
+          "material": "knit",
+          "pattern": "other"
+        },
+        {
+          "category": "bottoms",
+          "subcategory": "flare pants",
+          "name": "black flare pants",
+          "colour": [
+            "Black"
+          ],
+          "fit": "fitted, flared",
+          "pattern": "solid"
+        },
+        {
+          "category": "shoes",
+          "subcategory": "mary jane flats",
+          "name": "silver double-strap flats",
+          "colour": [
+            "Silver"
+          ],
+          "pattern": "solid"
+        },
+        {
+          "category": "accessories",
+          "subcategory": "shoulder bag",
+          "name": "grey canvas bag with black trim and chain strap",
+          "colour": [
+            "Grey",
+            "Black"
+          ],
+          "pattern": "solid"
+        }
+      ]
+    },
+    {
+      "id": "k008",
+      "source": "kloset-suggestion",
+      "occasion": "casual",
+      "weather": "cool",
+      "gender": "feminine",
+      "rating": "bad",
+      "reasons": [
+        "bright red in the top clashes with maroon shoes"
+      ],
+      "notes": "Kloset's 'Casual Chic' suggestion.",
+      "items": [
+        {
+          "category": "tops",
+          "subcategory": "sweater",
+          "name": "red and navy colour-block sweater",
+          "colour": [
+            "Red",
+            "Navy"
+          ],
+          "material": "knit",
+          "pattern": "other"
+        },
+        {
+          "category": "bottoms",
+          "subcategory": "mini skirt",
+          "name": "dark blue denim mini skirt",
+          "colour": [
+            "Navy"
+          ],
+          "material": "denim",
+          "fit": "fitted",
+          "pattern": "solid"
+        },
+        {
+          "category": "shoes",
+          "subcategory": "sneakers",
+          "name": "maroon Samba sneakers",
+          "colour": [
+            "Burgundy",
+            "White"
+          ],
+          "material": "leather",
+          "pattern": "solid"
+        },
+        {
+          "category": "accessories",
+          "subcategory": "shoulder bag",
+          "name": "grey canvas bag with black trim and chain strap",
+          "colour": [
+            "Grey",
+            "Black"
+          ],
+          "pattern": "solid"
+        }
+      ]
+    },
+    {
+      "id": "k009",
+      "source": "kloset-suggestion",
+      "occasion": "casual",
+      "weather": "cool",
+      "gender": "feminine",
+      "rating": "bad",
+      "reasons": [
+        "brown and grey don't go together"
+      ],
+      "notes": "Kloset's 'Casual Chic' suggestion.",
+      "items": [
+        {
+          "category": "tops",
+          "subcategory": "sweater",
+          "name": "grey sweater",
+          "colour": [
+            "Grey"
+          ],
+          "material": "knit",
+          "pattern": "solid"
+        },
+        {
+          "category": "bottoms",
+          "subcategory": "pants",
+          "name": "brown straight pants",
+          "colour": [
+            "Brown"
+          ],
+          "fit": "straight",
+          "pattern": "solid"
+        },
+        {
+          "category": "shoes",
+          "subcategory": "mary jane flats",
+          "name": "silver double-strap flats",
+          "colour": [
+            "Silver"
+          ],
+          "pattern": "solid"
+        },
+        {
+          "category": "accessories",
+          "subcategory": "shoulder bag",
+          "name": "grey canvas bag with black trim and chain strap",
+          "colour": [
+            "Grey",
+            "Black"
+          ],
+          "pattern": "solid"
+        }
+      ]
+    },
+    {
+      "id": "k010",
+      "source": "kloset-suggestion",
+      "rating": "bad",
+      "occasion": "casual",
+      "weather": "cool",
+      "gender": "feminine",
+      "reasons": [
+        "too many colours: green sweater with maroon shoes looks like Christmas"
+      ],
+      "notes": "Kloset's casual suggestion.",
+      "items": [
+        {
+          "category": "tops",
+          "subcategory": "v-neck sweater",
+          "name": "green v-neck sweater",
+          "colour": [
+            "Green"
+          ],
+          "material": "knit",
+          "pattern": "solid"
+        },
+        {
+          "category": "bottoms",
+          "subcategory": "leggings",
+          "name": "black high-waist leggings",
+          "colour": [
+            "Black"
+          ],
+          "fit": "fitted, high-waist",
+          "pattern": "solid"
+        },
+        {
+          "category": "shoes",
+          "subcategory": "sneakers",
+          "name": "maroon Samba sneakers",
+          "colour": [
+            "Burgundy",
+            "White"
+          ],
+          "material": "leather",
+          "pattern": "solid"
+        },
+        {
+          "category": "accessories",
+          "subcategory": "shoulder bag",
+          "name": "grey canvas bag with black trim and chain strap",
+          "colour": [
+            "Grey",
+            "Black"
+          ],
+          "pattern": "solid"
+        }
+      ]
+    },
+    {
+      "id": "k011",
+      "source": "kloset-suggestion",
+      "rating": "bad",
+      "occasion": "casual",
+      "weather": "cool",
+      "gender": "feminine",
+      "reasons": [
+        "two reds don't go together: red pants with maroon shoes"
+      ],
+      "notes": "Kloset's 'Weekend Wanderer' suggestion (asked for weekend, now casual).",
+      "items": [
+        {
+          "category": "tops",
+          "subcategory": "turtleneck top",
+          "name": "black and white striped fitted turtleneck top",
+          "colour": [
+            "Black",
+            "White"
+          ],
+          "material": "jersey",
+          "fit": "fitted",
+          "pattern": "striped",
+          "neckline_closure": "turtleneck"
+        },
+        {
+          "category": "bottoms",
+          "subcategory": "pants",
+          "name": "red straight pants",
+          "colour": [
+            "Red"
+          ],
+          "fit": "straight",
+          "pattern": "solid"
+        },
+        {
+          "category": "shoes",
+          "subcategory": "sneakers",
+          "name": "maroon Samba sneakers",
+          "colour": [
+            "Burgundy",
+            "White"
+          ],
+          "material": "leather",
+          "pattern": "solid"
+        },
+        {
+          "category": "accessories",
+          "subcategory": "shoulder bag",
+          "name": "grey canvas bag with black trim and chain strap",
+          "colour": [
+            "Grey",
+            "Black"
+          ],
+          "pattern": "solid"
+        }
+      ]
+    },
+    {
+      "id": "k012",
+      "source": "kloset-suggestion",
+      "rating": "bad",
+      "occasion": "casual",
+      "weather": "cool",
+      "gender": "feminine",
+      "reasons": [
+        "printed pants call for neutrals, not a red colour-block top",
+        "too many colours"
+      ],
+      "notes": "Kloset's 'Weekend Wanderer' suggestion (asked for weekend, now casual). 'Hideous'.",
+      "items": [
+        {
+          "category": "tops",
+          "subcategory": "sweater",
+          "name": "red and navy colour-block sweater",
+          "colour": [
+            "Red",
+            "Navy"
+          ],
+          "material": "knit",
+          "pattern": "other"
+        },
+        {
+          "category": "bottoms",
+          "subcategory": "pants",
+          "name": "beige wavy-print pants",
+          "colour": [
+            "Beige",
+            "Cream"
+          ],
+          "pattern": "abstract"
+        },
+        {
+          "category": "shoes",
+          "subcategory": "mary jane flats",
+          "name": "silver double-strap flats",
+          "colour": [
+            "Silver"
+          ],
+          "pattern": "solid"
+        },
+        {
+          "category": "accessories",
+          "subcategory": "shoulder bag",
+          "name": "grey canvas bag with black trim and chain strap",
+          "colour": [
+            "Grey",
+            "Black"
+          ],
+          "pattern": "solid"
+        }
+      ]
+    }
+  ]
+}
