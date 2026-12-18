@@ -32,7 +32,7 @@ No photos go in this file, only a written description of each piece. This reposi
 | `reasons` | short tags for why: these show up next to the outfits the rules get wrong |
 | `source` | optional: where the outfit came from, e.g. `kloset-suggestion` for a look Kloset suggested |
 | `items[].category` | `tops`, `bottoms`, `dresses`, `outerwear`, `shoes`, `accessories` |
-| `items[].colour` | main colour first |
+| `items[].colour` | main colour first, using Kloset's palette (the names photo tagging uses): `Black`, `White`, `Navy`, `Charcoal`, `Camel`, `Tan`, `Cream`, `Beige`, `Blush`, `Dusty Rose`, `Burgundy`, `Forest Green`, `Olive`, `Sage`, `Rust`, `Terracotta`, `Cobalt`, `Sky Blue`, `Lavender`, `Plum`, `Gold`, `Silver`, `Brown`, `Grey`. Other names get no colour-harmony score, so the check refuses them |
 | `items[].pattern` | `solid` (default), `striped`, `checked`, `floral`, `abstract`, `animal-print`, `geometric`, `other` |
 | `items[]` optional | `name`, `subcategory`, `material`, `fit`, `formality` (`casual`, `smart casual`, `formal`, `ethnic/festive`), `seasons`, `occasions` |
 

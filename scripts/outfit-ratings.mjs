@@ -33,7 +33,7 @@ async function loadEngine() {
   try {
     await build({
       stdin: {
-        contents: "export { reviewOutfit } from '@/lib/stylist'\nexport { BUNDLED_COLOUR_CONFIG } from '@/lib/colourHarmonyService'\n",
+        contents: "export { reviewOutfit } from '@/lib/stylist'\nexport { BUNDLED_COLOUR_CONFIG } from '@/lib/colourHarmonyService'\nexport { COLOUR_MAP } from '@/lib/colourUtils'\n",
         resolveDir: root,
         loader: 'ts',
       },
@@ -127,7 +127,17 @@ async function main() {
     return
   }
 
-  const { reviewOutfit, BUNDLED_COLOUR_CONFIG } = await loadEngine()
+  const { reviewOutfit, BUNDLED_COLOUR_CONFIG, COLOUR_MAP } = await loadEngine()
+  // Colour harmony only knows Kloset's palette (the names photo tagging picks
+  // from); any other name scores no colour points, which skews the check.
+  const palette = new Map(Object.keys(COLOUR_MAP).map((name) => [name.toLowerCase(), name]))
+  const offPalette = entries.flatMap((entry, index) => entry.items.flatMap((item) => item.colour
+    .filter((colour) => !palette.has(String(colour).toLowerCase()))
+    .map((colour) => `entry ${index + 1}${entry.id ? ` (${entry.id})` : ''}: "${colour}" isn't a Kloset colour`)))
+  if (offPalette.length) {
+    console.error(`${offPalette.join('\n')}\nUse one of: ${[...palette.values()].join(', ')}`)
+    process.exit(2)
+  }
   const scored = entries.map((entry, index) => {
     const id = entry.id ?? `#${index + 1}`
     const items = entry.items.map((item, i) => toClothingItem(item, id, i))
