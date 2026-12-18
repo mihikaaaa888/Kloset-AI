@@ -18,6 +18,7 @@ import { useUserStore } from '@/store/userStore'
 import { useOutfitStore } from '@/store/outfitStore'
 import { offerUndo } from '@/store/undoStore'
 import { useRecommendationStore } from '@/store/recommendationStore'
+import { outfitSignalEvents, type OutfitSignal } from '@/lib/recommendationFeedback'
 import { useItemImage } from '@/hooks/useItemImage'
 import { useSampleKloset } from '@/hooks/useSampleKloset'
 import { colourNameToHex, isLightColour } from '@/lib/colourUtils'
@@ -25,6 +26,8 @@ import type { StyleRequest, OutfitSuggestion } from '@/lib/stylist'
 import type { ClothingItem, OutfitItem, Outfit } from '@/types'
 
 type StylistMode = 'wardrobe' | 'item' | 'chat'
+/** Try another this soon after a look appears (and without a rating) counts as skipping it. */
+const QUICK_SKIP_MS = 4000
 type PageState = 'mode-select' | 'item-pick' | 'form' | 'loading' | 'result'
 
 // Each section has its own address, so Back moves between them and other pages can link
@@ -63,6 +66,10 @@ export function StylistPage() {
   })
   const [currentRequest, setCurrentRequest] = useState<StyleRequest | null>(null)
   const [suggestion, setSuggestion] = useState<OutfitSuggestion | null>(null)
+  // When the look on screen first appeared: Try another within a few seconds
+  // of it, without a rating, counts as a quick skip.
+  const shownAt = useRef(0)
+  useEffect(() => { shownAt.current = Date.now() }, [suggestion?.id])
   const [attempt, setAttempt] = useState(0)
   const [error, setError] = useState<string | null>(null)
   const [isSaved, setIsSaved] = useState(false)
@@ -142,6 +149,19 @@ export function StylistPage() {
     runGeneration(request, initialAttempt)
   }
 
+  // What people do with a look teaches Kloset too (see outfitSignalEvents).
+  const recordOutfitSignal = (signal: OutfitSignal, look: OutfitSuggestion, options: { swappedId?: string } = {}) => {
+    if (!profile?.id) return
+    const events = outfitSignalEvents(look.items.map(({ item }) => item), signal, { ...options, occasions: [look.occasion] })
+    if (!events.length) return
+    console.log('[stylist] outfit signal', { signal, pieces: events.length, occasion: look.occasion })
+    useRecommendationStore.getState().recordFeedbackBatch(profile.id, events)
+  }
+  const isRated = (look: OutfitSuggestion) => {
+    const combinationId = look.items.map(({ item }) => item.id).sort().join('|')
+    return feedback.some((event) => event.source === 'stylist-outfit' && event.combinationId === combinationId)
+  }
+
   // Swapping one piece: the rest stay, and pieces already swapped out of that
   // spot don't come back while this look is on screen.
   const [swappingId, setSwappingId] = useState<string | null>(null)
@@ -152,6 +172,7 @@ export function StylistPage() {
     const spot = suggestion.items.find((result) => result.item.id === itemId)?.role
     if (!spot) return
     if (pinnedItem?.id === itemId) { setSwapNote('That\'s the piece you\'re styling. Swap the others, or pick a new starting piece.'); return }
+    recordOutfitSignal('swapped-piece', suggestion, { swappedId: itemId })
     const tried = [...(triedBySpot[spot] ?? []), itemId]
     setSwappingId(itemId)
     setSwapNote(null)
@@ -205,6 +226,7 @@ export function StylistPage() {
 
   const handleTryAnother = () => {
     if (!currentRequest) return
+    if (suggestion && Date.now() - shownAt.current < QUICK_SKIP_MS && !isRated(suggestion)) recordOutfitSignal('skipped-outfit', suggestion)
     const next = attempt + 1
     setAttempt(next)
     // A whole new outfit: pieces from the last few looks sit out where something else can stand in.
@@ -230,6 +252,28 @@ export function StylistPage() {
     }
     saveOutfit(outfit)
     setIsSaved(true)
+    recordOutfitSignal('saved-outfit', suggestion)
+  }
+
+  // Wearing the look: each piece's wear count and last-worn date go up (the
+  // engine rests recently worn pieces), and the look counts as liked.
+  const handleWear = () => {
+    if (!suggestion) return
+    const now = new Date().toISOString()
+    const today = now.slice(0, 10)
+    const worn = suggestion.items.map(({ item }) => item).filter((item) => item.lastWorn?.slice(0, 10) !== today)
+    for (const item of worn) {
+      const updated = { ...item, timesWorn: item.timesWorn + 1, lastWorn: now }
+      useWardrobeStore.getState().updateItem(item.id, updated)
+      if (user) saveItemDetails(user.id, updated).catch((wearError) => console.error('[stylist] wear save failed', wearError))
+    }
+    setSuggestion((current) => current && {
+      ...current,
+      items: current.items.map((result) => worn.some((item) => item.id === result.item.id)
+        ? { ...result, item: { ...result.item, timesWorn: result.item.timesWorn + 1, lastWorn: now } }
+        : result),
+    })
+    recordOutfitSignal('worn-outfit', suggestion)
   }
 
   // Tapping Saved again: out of saved outfits and into the recycle bin (kept
@@ -362,6 +406,7 @@ export function StylistPage() {
                     profile={profile}
                     wardrobe={items}
                     onSwap={handleSwap}
+                    onWear={handleWear}
                     onRemove={handleRemovePiece}
                     onEdit={setEditingItem}
                     onChangeWeather={handleChangeWeather}

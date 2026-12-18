@@ -786,6 +786,50 @@ function hidesWaist(item: ClothingItem) {
 
 const WARM_SHORTS = /\bwool|tweed|leather|corduroy|\bcord\b|\bknit|fleece|velvet|suede|bouc|felt|flannel/
 
+/** The hard rules: whether a piece may go in an outfit with the pieces already picked. */
+function allowedWith(i: ClothingItem, request: StyleRequest, selected: ClothingItem[]): boolean {
+  const category = i.category
+  if (isBusinessMeetingRequest(request) && isUnsuitableForBusinessMeeting(i)) return false
+  if (unsuitableFor(i, request.occasion)) return false
+  // A kurta or kurti goes with palazzos, straight pants, jeans or a long skirt, not a mini.
+  const isKurta = (piece: ClothingItem) => /kurt[ai]|tunic/.test(`${piece.name} ${piece.subcategory ?? ''}`.toLowerCase())
+  const isMini = (piece: ClothingItem) => /\bmini\b|short skirt|skort|shorts?\b/.test(`${piece.name} ${piece.subcategory ?? ''}`.toLowerCase())
+  if ((isKurta(i) && selected.some(isMini)) || (isMini(i) && selected.some(isKurta))) return false
+  if (isPrint(i) && selected.some(isPrint)) return false
+  if ((hasDefinedWaist(i) && selected.some(hidesWaist)) || (hidesWaist(i) && selected.some(hasDefinedWaist))) return false
+  const details = `${i.name} ${i.subcategory ?? ''} ${i.material ?? ''} ${i.construction ?? ''}`.toLowerCase()
+  // Keep linen out of cold-weather outfit recommendations.
+  if (['cold', 'cool'].includes(request.weather) && /\blinen\b/.test(details)) return false
+  // Shorts on cool, cold or rainy days only in a warm fabric (wool, tweed,
+  // leather, corduroy, knit), worn like a winter skirt; never cotton or linen ones.
+  const isShorts = (piece: ClothingItem) => piece.category === 'bottoms' && /\bshorts?\b|skort/.test(`${piece.name} ${piece.subcategory ?? ''}`.toLowerCase())
+    && !WARM_SHORTS.test(`${piece.name} ${piece.subcategory ?? ''} ${piece.material ?? ''} ${piece.construction ?? ''}`.toLowerCase())
+  if (['cold', 'cool', 'rainy'].includes(request.weather) && isShorts(i)) return false
+  // A sweater says it's cold: never summer shorts with a sweater, or a sweater with them.
+  const isSweaterTop = (piece: ClothingItem) => isStandaloneWoolen(piece) || isCardiganTop(piece) || /sweater|jumper|pullover|sweatshirt|hoodie|fleece/.test(`${piece.name} ${piece.subcategory ?? ''}`.toLowerCase())
+  if ((isShorts(i) && selected.some(isSweaterTop)) || (isSweaterTop(i) && selected.some(isShorts))) return false
+  // Warm and hot days: no sweaters, sweater tops, sweatshirts or warm knits
+  // (a knitted cami, tank, strapless or crochet top, or a knit polo, is fine), and nothing tagged winter-only.
+  if ((request.weather === 'hot' || request.weather === 'warm') && ['tops', 'outerwear', 'dresses'].includes(category)) {
+    const warmKnit = isStandaloneWoolen(i) || isCardiganTop(i) || /sweater|jumper|pullover|cardigan|sweatshirt|hoodie|fleece|wool|cashmere|turtleneck|roll.?neck|\bknit/.test(details)
+    const summerKnit = /sleeveless|cami|tank|halter|tube|crochet|strappy|strapless|bandeau|off.?shoulder|polo|waffle|\bshirt\b/.test(details)
+      // A fitted knit vest top is sleeveless; a sweater vest is still a sweater.
+      || (/\bvest\b/.test(details) && !/sweater vest|cable|chunky/.test(details))
+    if (warmKnit && (!summerKnit || /cable|chunky/.test(details))) return false
+    if (i.seasons.length && !i.seasons.some((season) => season === 'summer' || season === 'spring' || season === 'all-season')) return false
+  }
+  if (category === 'outerwear') {
+    const hasTurtleneck = selected.some((piece) => piece.category === 'tops'
+      && /turtleneck|roll.?neck|high.?neck/.test(`${piece.name} ${piece.subcategory ?? ''} ${piece.neckline_closure ?? ''}`.toLowerCase()))
+    // A turtleneck is the base top; only a coat or substantial jacket may go over it.
+    const substantialJacket = /\bjacket\b/.test(details)
+      && (/heavy|padded|puffer|insulated|winter|oversized|thick|quilted/.test(details) || i.seasons.includes('winter'))
+    if (hasTurtleneck && !/coat|parka|puffer|overcoat|trench/.test(details) && !substantialJacket) return false
+    if (hasTurtleneck && /cardigan|sweater|sweatshirt|hoodie|vest/.test(details)) return false
+  }
+  return true
+}
+
 function pickBest(
   items: ClothingItem[],
   category: ClothingItem['category'],
@@ -796,48 +840,7 @@ function pickBest(
   colourConfig: ColourHarmonyConfig,
   feedback: RecommendationFeedback[],
 ): ClothingItem | null {
-  const candidates = items.filter((i) => {
-    if (i.category !== category) return false
-    if (isBusinessMeetingRequest(request) && isUnsuitableForBusinessMeeting(i)) return false
-    if (unsuitableFor(i, request.occasion)) return false
-    // A kurta or kurti goes with palazzos, straight pants, jeans or a long skirt, not a mini.
-    const isKurta = (piece: ClothingItem) => /kurt[ai]|tunic/.test(`${piece.name} ${piece.subcategory ?? ''}`.toLowerCase())
-    const isMini = (piece: ClothingItem) => /\bmini\b|short skirt|skort|shorts?\b/.test(`${piece.name} ${piece.subcategory ?? ''}`.toLowerCase())
-    if ((isKurta(i) && selected.some(isMini)) || (isMini(i) && selected.some(isKurta))) return false
-    if (isPrint(i) && selected.some(isPrint)) return false
-    if ((hasDefinedWaist(i) && selected.some(hidesWaist)) || (hidesWaist(i) && selected.some(hasDefinedWaist))) return false
-    const details = `${i.name} ${i.subcategory ?? ''} ${i.material ?? ''} ${i.construction ?? ''}`.toLowerCase()
-    // Keep linen out of cold-weather outfit recommendations.
-    if (['cold', 'cool'].includes(request.weather) && /\blinen\b/.test(details)) return false
-    // Shorts on cool, cold or rainy days only in a warm fabric (wool, tweed,
-    // leather, corduroy, knit), worn like a winter skirt; never cotton or linen ones.
-    const isShorts = (piece: ClothingItem) => piece.category === 'bottoms' && /\bshorts?\b|skort/.test(`${piece.name} ${piece.subcategory ?? ''}`.toLowerCase())
-      && !WARM_SHORTS.test(`${piece.name} ${piece.subcategory ?? ''} ${piece.material ?? ''} ${piece.construction ?? ''}`.toLowerCase())
-    if (['cold', 'cool', 'rainy'].includes(request.weather) && isShorts(i)) return false
-    // A sweater says it's cold: never summer shorts with a sweater, or a sweater with them.
-    const isSweaterTop = (piece: ClothingItem) => isStandaloneWoolen(piece) || isCardiganTop(piece) || /sweater|jumper|pullover|sweatshirt|hoodie|fleece/.test(`${piece.name} ${piece.subcategory ?? ''}`.toLowerCase())
-    if ((isShorts(i) && selected.some(isSweaterTop)) || (isSweaterTop(i) && selected.some(isShorts))) return false
-    // Warm and hot days: no sweaters, sweater tops, sweatshirts or warm knits
-    // (a knitted cami, tank, strapless or crochet top, or a knit polo, is fine), and nothing tagged winter-only.
-    if ((request.weather === 'hot' || request.weather === 'warm') && ['tops', 'outerwear', 'dresses'].includes(category)) {
-      const warmKnit = isStandaloneWoolen(i) || isCardiganTop(i) || /sweater|jumper|pullover|cardigan|sweatshirt|hoodie|fleece|wool|cashmere|turtleneck|roll.?neck|\bknit/.test(details)
-      const summerKnit = /sleeveless|cami|tank|halter|tube|crochet|strappy|strapless|bandeau|off.?shoulder|polo|waffle|\bshirt\b/.test(details)
-        // A fitted knit vest top is sleeveless; a sweater vest is still a sweater.
-        || (/\bvest\b/.test(details) && !/sweater vest|cable|chunky/.test(details))
-      if (warmKnit && (!summerKnit || /cable|chunky/.test(details))) return false
-      if (i.seasons.length && !i.seasons.some((season) => season === 'summer' || season === 'spring' || season === 'all-season')) return false
-    }
-    if (category === 'outerwear') {
-      const hasTurtleneck = selected.some((piece) => piece.category === 'tops'
-        && /turtleneck|roll.?neck|high.?neck/.test(`${piece.name} ${piece.subcategory ?? ''} ${piece.neckline_closure ?? ''}`.toLowerCase()))
-      // A turtleneck is the base top; only a coat or substantial jacket may go over it.
-      const substantialJacket = /\bjacket\b/.test(details)
-        && (/heavy|padded|puffer|insulated|winter|oversized|thick|quilted/.test(details) || i.seasons.includes('winter'))
-      if (hasTurtleneck && !/coat|parka|puffer|overcoat|trench/.test(details) && !substantialJacket) return false
-      if (hasTurtleneck && /cardigan|sweater|sweatshirt|hoodie|vest/.test(details)) return false
-    }
-    return true
-  })
+  const candidates = items.filter((i) => i.category === category && allowedWith(i, request, selected))
   if (candidates.length === 0) return null
   const learnedStyle = learnStyleFromWardrobe(items)
 
@@ -1251,4 +1254,43 @@ function mockEngine(
   }
 
   return { suggestion }
+}
+
+// ─── Reviewing a finished outfit ──────────────────────────────────────────────
+
+export interface OutfitReview {
+  /** Mean score per piece, the way the engine ranks pieces (higher is better). */
+  score: number
+  /** Pieces a hard rule keeps out of an outfit with the ones before them. */
+  blocked: string[]
+}
+
+const REVIEW_ORDER: ClothingItem['category'][] = ['dresses', 'tops', 'bottoms', 'outerwear', 'shoes', 'accessories']
+
+/**
+ * How the engine would rate a whole outfit someone else put together, with no
+ * likes, saves or wear history: the rules alone. Used by the rated-outfit
+ * check (scripts/outfit-ratings.mjs) to see how often the rules agree with people.
+ */
+export function reviewOutfit(
+  pieces: ClothingItem[],
+  request: StyleRequest,
+  profile: UserProfile | null,
+  colourConfig: ColourHarmonyConfig,
+): OutfitReview {
+  savedPieces = new Set()
+  savedPairs = new Set()
+  favoured = new Set()
+  const ordered = [...pieces].sort((a, b) => REVIEW_ORDER.indexOf(a.category) - REVIEW_ORDER.indexOf(b.category))
+  const learnedStyle = learnStyleFromWardrobe(pieces)
+  const selected: ClothingItem[] = []
+  const blocked: string[] = []
+  let total = 0
+  for (const piece of ordered) {
+    if (!allowedWith(piece, request, selected)) blocked.push(piece.name)
+    // A hard-rule veto (-9999) is reported in `blocked` instead of swamping the score.
+    total += Math.max(-60, scoreItem(piece, request, profile, learnedStyle, selected, colourConfig, []))
+    selected.push(piece)
+  }
+  return { score: ordered.length ? total / ordered.length : 0, blocked }
 }

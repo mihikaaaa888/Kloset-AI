@@ -41,6 +41,8 @@ interface OutfitResultProps {
   onChangeWeather?: (weather: WeatherCondition) => void
   /** Shown under the pieces after a swap that found nothing. */
   swapNote?: string | null
+  /** They're wearing this look today. */
+  onWear?: () => void
 }
 
 const ROLE_LABEL: Record<OutfitItemResult['role'], string> = {
@@ -63,6 +65,7 @@ export function OutfitResult({
   onChangeWeather,
   swappingId = null,
   swapNote = null,
+  onWear,
 }: OutfitResultProps) {
   const { name, items, stylingTips } = suggestion
   const [openId, setOpenId] = useState<string | null>(null)
@@ -81,6 +84,8 @@ export function OutfitResult({
   const misfitIds = feedback
     .filter((event) => event.source === 'stylist-outfit' && event.combinationId === combinationId && event.misfit)
     .map((event) => event.itemId.slice(event.itemId.lastIndexOf(':') + 1))
+  const today = new Date().toISOString().slice(0, 10)
+  const wornToday = feedback.some((event) => event.source === 'worn-outfit' && event.combinationId === combinationId && event.createdAt.slice(0, 10) === today)
   const rateOutfit = (action: 'like' | 'dislike', misfits: string[] = []) => {
     if (!outfitItems.length) return
     if (workbookTip && action !== rating) rateStylingTip(userId, workbookTip, action === 'like' ? 'helpful' : 'not-helpful')
@@ -237,6 +242,15 @@ export function OutfitResult({
         </div>
         {rating === 'dislike' && outfitItems.length > 1 && (
           <MisfitPicker items={outfitItems} misfitIds={misfitIds} onChange={(ids) => rateOutfit('dislike', ids)} />
+        )}
+        {onWear && (
+          <div className="mt-2 flex items-center justify-between gap-3 border-t border-text-primary/10 pt-2.5">
+            <span className="text-sm text-text-muted">{wornToday ? 'Marked as worn today.' : 'Wearing this today?'}</span>
+            <button type="button" onClick={onWear} disabled={wornToday} aria-pressed={wornToday} className={clsx('flex items-center gap-1.5 rounded-full px-3 py-1.5 text-xs font-medium transition', wornToday ? 'bg-[#355E3B] text-white' : 'text-text-primary hover:bg-text-primary/5')}>
+              <Shirt size={14} />
+              {wornToday ? 'Worn today' : "I'm wearing it"}
+            </button>
+          </div>
         )}
         </div>
       </div>
