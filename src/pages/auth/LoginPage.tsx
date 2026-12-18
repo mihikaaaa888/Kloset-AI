@@ -4,6 +4,7 @@ import { Eye, EyeOff, ArrowRight } from 'lucide-react'
 import { supabase } from '@/lib/supabase'
 import { emailError, normaliseEmail } from '@/lib/email'
 import { Button } from '@/components/ui/Button'
+import { Captcha, CAPTCHA_SITE_KEY } from '@/components/ui/Captcha'
 import { GoogleSignInButton } from '@/components/ui/GoogleSignInButton'
 
 export function LoginPage() {
@@ -16,6 +17,8 @@ export function LoginPage() {
   const [showPassword, setShowPassword] = useState(false)
   const [loading, setLoading] = useState(false)
   const [error, setError] = useState<string | null>(null)
+  const [captchaToken, setCaptchaToken] = useState<string | null>(null)
+  const [captchaKey, setCaptchaKey] = useState(0)
 
   const handleSubmit = async (e: FormEvent) => {
     e.preventDefault()
@@ -25,11 +28,21 @@ export function LoginPage() {
       setError(invalidEmail)
       return
     }
+    if (CAPTCHA_SITE_KEY && !captchaToken) {
+      setError('Please complete the security check.')
+      return
+    }
     setLoading(true)
 
-    const { error } = await supabase.auth.signInWithPassword({ email: normaliseEmail(email), password })
+    const { error } = await supabase.auth.signInWithPassword({
+      email: normaliseEmail(email),
+      password,
+      options: { captchaToken: captchaToken ?? undefined },
+    })
 
     if (error) {
+      setCaptchaToken(null)
+      setCaptchaKey((key) => key + 1) // the token is spent; get a fresh one
       setError(error.message)
       setLoading(false)
       return
@@ -110,6 +123,8 @@ export function LoginPage() {
               </Link>
             </div>
           </div>
+
+          <Captcha key={captchaKey} onToken={setCaptchaToken} />
 
           <Button
             type="submit"
