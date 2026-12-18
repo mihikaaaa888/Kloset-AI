@@ -62,6 +62,7 @@ function problemsWith(entry, index) {
   const problems = []
   if (!(entry?.rating in RATING_VALUE)) problems.push(`${where}: rating must be good, ok or bad`)
   if (!OCCASIONS.includes(entry?.occasion)) problems.push(`${where}: occasion must be one of ${OCCASIONS.join(', ')}`)
+  if (entry?.setting && !['beach', 'city', 'cold', 'festive', 'active'].includes(entry.setting)) problems.push(`${where}: setting must be beach, city, cold, festive or active`)
   if (entry?.weather && !WEATHER.includes(entry.weather)) problems.push(`${where}: weather must be one of ${WEATHER.join(', ')}`)
   if (!Array.isArray(entry?.items) || entry.items.length < 2) problems.push(`${where}: needs at least 2 items`)
   for (const item of entry?.items ?? []) {
@@ -141,7 +142,7 @@ async function main() {
   const scored = entries.map((entry, index) => {
     const id = entry.id ?? `#${index + 1}`
     const items = entry.items.map((item, i) => toClothingItem(item, id, i))
-    const request = { occasion: entry.occasion, weather: entry.weather ?? 'warm', mood: 'confident' }
+    const request = { occasion: entry.occasion, weather: entry.weather ?? 'warm', mood: 'confident', ...(entry.setting ? { setting: entry.setting } : {}) }
     const review = reviewOutfit(items, request, genderProfile(entry.gender), BUNDLED_COLOUR_CONFIG)
     return { id, entry, value: RATING_VALUE[entry.rating], ...review }
   })

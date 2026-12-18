@@ -1,6 +1,6 @@
 import { useNavigate } from 'react-router-dom'
 import { ArrowRight, Luggage } from 'lucide-react'
-import { Thumb, dateRange, shortDate } from '@/components/stylist/TripPlanner'
+import { Thumb, dateRange, shortDate } from '@/components/stylist/tripUi'
 import { localDateKey, piecesFor, tripTiming, type SavedTrip } from '@/lib/tripPlanner'
 import { useTrips } from '@/store/tripStore'
 import type { ClothingItem } from '@/types'
@@ -23,7 +23,7 @@ export function TripTodayCard({ userId, items }: { userId: string | undefined; i
   if (!trip) return null
 
   const timing = tripTiming(trip, today)
-  const open = () => navigate('/stylist?mode=trip', { state: { tripId: trip.id } })
+  const open = (day?: number) => navigate('/stylist?mode=trip', { state: { tripId: trip.id, day } })
 
   if (timing.kind === 'during') {
     const looks = trip.looks.filter((look) => look.day === timing.day)
@@ -55,9 +55,14 @@ export function TripTodayCard({ userId, items }: { userId: string | undefined; i
             </div>
           )
         })}
-        <button type="button" onClick={open} className="mt-5 inline-flex items-center gap-2 text-sm font-medium underline decoration-butter-yellow/40 underline-offset-4 hover:decoration-butter-yellow">
-          See the whole trip <ArrowRight size={15} />
-        </button>
+        <div className="mt-5 flex flex-wrap gap-x-6 gap-y-2">
+          <button type="button" onClick={() => open(timing.day)} className="inline-flex items-center gap-2 text-sm font-medium underline decoration-butter-yellow/40 underline-offset-4 hover:decoration-butter-yellow">
+            Change today’s look <ArrowRight size={15} />
+          </button>
+          <button type="button" onClick={() => open()} className="inline-flex items-center gap-2 text-sm text-butter-yellow/80 underline decoration-butter-yellow/30 underline-offset-4 hover:text-butter-yellow">
+            See the whole trip
+          </button>
+        </div>
       </section>
     )
   }
@@ -79,7 +84,7 @@ export function TripTodayCard({ userId, items }: { userId: string | undefined; i
           {pack.slice(0, 8).map((item) => <li key={item.id} className="w-14" title={item.name}><Thumb item={item} small /></li>)}
         </ul>
       )}
-      <button type="button" onClick={open} className="mt-5 inline-flex items-center gap-2 text-sm font-medium text-text-primary underline decoration-text-primary/25 underline-offset-4 hover:decoration-text-primary">
+      <button type="button" onClick={() => open()} className="mt-5 inline-flex items-center gap-2 text-sm font-medium text-text-primary underline decoration-text-primary/25 underline-offset-4 hover:decoration-text-primary">
         See the pack list <ArrowRight size={15} />
       </button>
     </section>

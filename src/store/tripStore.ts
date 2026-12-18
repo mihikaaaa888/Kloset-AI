@@ -1,7 +1,7 @@
 import { create } from 'zustand'
 import { persist } from 'zustand/middleware'
 import type { SavedTrip } from '@/lib/tripPlanner'
-import { deleteTrip, fetchTrips, insertTrip } from '@/lib/tripService'
+import { deleteTrip, fetchTrips, insertTrip, updateTrip } from '@/lib/tripService'
 
 // Saved trips, per user. Supabase is the source of truth for signed-in users;
 // this cached copy lets Home show today's trip look straight away.
@@ -15,6 +15,8 @@ interface TripStore {
   loadTrips: (userId: string) => Promise<void>
   /** Save a trip; resolves to the saved trip, or null if it couldn't be saved. */
   saveTrip: (userId: string, trip: Omit<SavedTrip, 'id' | 'createdAt'>) => Promise<SavedTrip | null>
+  /** Replace a saved trip (edited looks); resolves false if the account copy couldn't be updated. */
+  replaceTrip: (userId: string, trip: SavedTrip) => Promise<boolean>
   removeTrip: (userId: string, id: string) => Promise<boolean>
 }
 
@@ -34,6 +36,10 @@ export const useTripStore = create<TripStore>()(
         if (!saved) return null
         set((state) => ({ tripsByUser: { ...state.tripsByUser, [userId]: [...(state.tripsByUser[userId] ?? []), saved].sort(byStart) } }))
         return saved
+      },
+      replaceTrip: async (userId, trip) => {
+        set((state) => ({ tripsByUser: { ...state.tripsByUser, [userId]: (state.tripsByUser[userId] ?? []).map((saved) => saved.id === trip.id ? trip : saved).sort(byStart) } }))
+        return isAccountId(userId) ? updateTrip(userId, trip) : true
       },
       removeTrip: async (userId, id) => {
         if (isAccountId(userId) && !(await deleteTrip(userId, id))) return false

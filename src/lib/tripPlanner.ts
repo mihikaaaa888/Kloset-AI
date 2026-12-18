@@ -29,6 +29,8 @@ export const MAX_NOTE = 80
 
 export interface TripLook {
   label: string
+  /** Where it's worn, so a shuffled look still suits the place. */
+  setting?: TripSetting
   /** The day's itinerary note, if one was given. */
   note?: string
   /** Which day of the trip it's for (1 = travel day); null for an extra worn any day, like a dinner out. */
@@ -143,13 +145,18 @@ function findGaps(request: TripRequest, wardrobe: ClothingItem[], looks: TripLoo
   const gaps: TripGap[] = []
   const need = (missing: boolean, gap: TripGap) => { if (missing && !gaps.some((g) => g.label === gap.label)) gaps.push(gap) }
   const { destination, extras } = request
+  // Beach shopping leans boho: colour, florals, crochet and net, linen, shells, straw.
   if (destination === 'beach' || extras.includes('pool')) {
-    need(!has(wardrobe, 'shoes', /sandal|slide|flip.?flop|espadrille|kolhapuri/), { label: 'Sandals or slides', why: 'for sand and wet days', search: 'flat sandals' })
-    need(!has(wardrobe, null, /kaftan|cover.?up|sarong|kimono/), { label: 'A cover-up or kaftan', why: 'over swimwear, to and from the water', search: 'beach kaftan' })
-    need(!has(wardrobe, 'accessories', /sunglass|hat|cap/), { label: 'Sunglasses or a sun hat', why: 'for the sun', search: 'sun hat' })
+    need(!has(wardrobe, 'shoes', /sandal|slide|flip.?flop|thong|espadrille|kolhapuri/), { label: 'Flat or embellished sandals', why: 'for sand and wet days', search: 'boho embellished flat sandals' })
+    need(!has(wardrobe, null, /kaftan|cover.?up|sarong|kimono|crochet|\bnet\b|mesh/), { label: 'A crochet or net cover-up', why: 'over swimwear, to and from the water', search: 'crochet beach cover up' })
+    need(!has(wardrobe, 'accessories', /sunglass|hat|cap/), { label: 'A straw sun hat or sunglasses', why: 'for the sun', search: 'straw sun hat' })
   }
   if (destination === 'beach') {
-    need(!has(wardrobe, null, /linen|cotton|shorts|sundress/), { label: 'Light linen or cotton pieces', why: 'breathable in the heat', search: 'linen shirt' })
+    need(!has(wardrobe, 'dresses', /floral|print|sundress|maxi|tier|slip|linen|cotton|boho/), { label: 'A floral sundress', why: 'one piece for beach days and dinner', search: 'floral boho sundress' })
+    need(!has(wardrobe, 'bottoms', /skirt|shorts/), { label: 'A flowy skirt or shorts', why: 'cooler than jeans in the heat', search: 'boho tiered maxi skirt' })
+    need(!has(wardrobe, null, /linen/), { label: 'A linen set', why: 'breathable, and the pieces work apart too', search: 'linen co-ord set' })
+    need(!has(wardrobe, 'accessories', /straw|crochet|raffia|rattan|wicker|jute|shell|woven/), { label: 'A straw or crochet bag', why: 'the beach bag that finishes the look', search: 'straw beach bag' })
+    need(!has(wardrobe, 'accessories', /shell|cowrie|starfish|pearl|bead/), { label: 'Shell jewellery', why: 'the boho finish', search: 'shell necklace' })
   }
   if (destination === 'city') {
     need(!has(wardrobe, 'shoes', /sneaker|trainer|loafer|ballet|\bflats?\b|samba|walking/), { label: 'Comfortable walking shoes', why: 'for a day on your feet', search: 'white sneakers' })
@@ -173,7 +180,7 @@ function findGaps(request: TripRequest, wardrobe: ClothingItem[], looks: TripLoo
   // A look Kloset couldn't make at all.
   for (const look of looks) {
     if (look.outfit) continue
-    need(true, { label: `Pieces for "${look.label}"`, why: 'Kloset couldn\'t make this look from your wardrobe', search: look.occasion === 'special-event' ? 'kurta set' : look.occasion === 'gym' ? 'activewear' : look.occasion === 'date-night' ? 'midi dress' : 'basic tee' })
+    need(true, { label: `Pieces for "${look.label}"`, why: 'Kloset couldn\'t make this look from your wardrobe', search: look.setting === 'beach' ? 'floral boho sundress' : look.occasion === 'special-event' ? 'kurta set' : look.occasion === 'gym' ? 'activewear' : look.occasion === 'date-night' ? 'midi dress' : 'basic tee' })
   }
   return gaps
 }
@@ -196,6 +203,7 @@ export async function planTrip(
   const packed = new Map<string, ClothingItem>()
   const looks: TripLook[] = []
   let previous: string[] = []
+  let dayBefore: string[] = []
 
   for (const [index, slot] of schedule(request).entries()) {
     const countIn = (category: ClothingCategory) => [...packed.values()].filter((item) => item.category === category).length
@@ -210,9 +218,12 @@ export async function planTrip(
     const outfit = result.suggestion
     if (outfit) {
       for (const { item } of outfit.items) packed.set(item.id, item)
-      previous = outfit.items.filter(({ role }) => role === 'top' || role === 'dress').map(({ item }) => item.id)
+      // Rotate tops and dresses over two days, so day 4 isn't day 2 again.
+      const worn = outfit.items.filter(({ role }) => role === 'top' || role === 'dress').map(({ item }) => item.id)
+      previous = [...new Set([...worn, ...dayBefore])]
+      dayBefore = worn
     }
-    looks.push({ label: slot.label, note: slot.note, day: slot.day, occasion: slot.occasion, outfit })
+    looks.push({ label: slot.label, setting: slot.setting, note: slot.note, day: slot.day, occasion: slot.occasion, outfit })
   }
   // The trip home: the travel-day look again, so nothing extra is packed for it,
   // unless the itinerary has its own plan for that day.
@@ -239,7 +250,10 @@ export async function planTrip(
 // so Home can show the same look on each day. Pieces deleted since are skipped.
 
 export interface SavedTripLook {
+  /** Stable id for editing; older saves may not have one. */
+  id?: string
   label: string
+  setting?: TripSetting
   note?: string
   day: number | null
   occasion: Occasion
@@ -310,6 +324,7 @@ export function toSavedTrip(plan: TripPlan, name: string, startDate: string): Om
     notes: request.notes,
     looks: plan.looks.map((look) => ({
       label: look.label,
+      setting: look.setting,
       note: look.note,
       day: look.day,
       occasion: look.occasion,

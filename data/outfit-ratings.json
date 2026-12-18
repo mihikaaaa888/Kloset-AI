@@ -930,6 +930,330 @@
           "pattern": "solid"
         }
       ]
+    },
+    {
+      "id": "p001",
+      "source": "pinterest",
+      "rating": "good",
+      "occasion": "date-night",
+      "setting": "beach",
+      "weather": "hot",
+      "gender": "feminine",
+      "reasons": [
+        "pastels together: butter yellow with mint, a peach flower",
+        "one metal: gold bag, cuffs and rings",
+        "texture mix: chiffon ruffles, sequins, chain mesh"
+      ],
+      "notes": "Beach sunset look the user shared as boho beach inspiration.",
+      "items": [
+        {
+          "category": "tops",
+          "subcategory": "halter top",
+          "name": "butter yellow ruffled chiffon halter top with orchid flower",
+          "colour": [
+            "Yellow"
+          ],
+          "material": "chiffon",
+          "fit": "relaxed",
+          "pattern": "solid"
+        },
+        {
+          "category": "bottoms",
+          "subcategory": "mini skirt",
+          "name": "mint sequin mini skirt",
+          "colour": [
+            "Green"
+          ],
+          "material": "sequin",
+          "fit": "fitted",
+          "pattern": "solid"
+        },
+        {
+          "category": "accessories",
+          "subcategory": "shoulder bag",
+          "name": "gold chain mesh shoulder bag",
+          "colour": [
+            "Gold"
+          ],
+          "material": "metal",
+          "pattern": "solid"
+        },
+        {
+          "category": "accessories",
+          "subcategory": "jewellery",
+          "name": "gold cuffs and flower ring",
+          "colour": [
+            "Gold"
+          ],
+          "material": "metal",
+          "pattern": "solid"
+        }
+      ]
+    },
+    {
+      "id": "p002",
+      "source": "pinterest",
+      "rating": "good",
+      "setting": "beach",
+      "weather": "hot",
+      "gender": "feminine",
+      "occasion": "casual",
+      "reasons": [
+        "one soft colour on top, white linen below",
+        "accessories echo the top: yellow flower clip and flower sandals",
+        "natural crochet bag and gold starfish earrings"
+      ],
+      "notes": "Beach day flat-lay the user shared.",
+      "items": [
+        {
+          "category": "tops",
+          "subcategory": "cami",
+          "name": "butter yellow ruched peplum cami",
+          "colour": [
+            "Yellow"
+          ],
+          "pattern": "solid",
+          "material": "cotton",
+          "fit": "relaxed"
+        },
+        {
+          "category": "bottoms",
+          "subcategory": "wide-leg pants",
+          "name": "white linen drawstring wide-leg pants",
+          "colour": [
+            "White"
+          ],
+          "pattern": "solid",
+          "material": "linen",
+          "fit": "wide-leg"
+        },
+        {
+          "category": "accessories",
+          "subcategory": "tote bag",
+          "name": "cream crochet tote",
+          "colour": [
+            "Cream"
+          ],
+          "pattern": "solid",
+          "material": "crochet"
+        },
+        {
+          "category": "shoes",
+          "subcategory": "flip flops",
+          "name": "tan flip flops with white flower",
+          "colour": [
+            "Tan"
+          ],
+          "pattern": "solid"
+        },
+        {
+          "category": "accessories",
+          "subcategory": "earrings",
+          "name": "gold starfish earrings",
+          "colour": [
+            "Gold"
+          ],
+          "pattern": "solid",
+          "material": "metal"
+        },
+        {
+          "category": "accessories",
+          "subcategory": "claw clip",
+          "name": "yellow flower claw clip",
+          "colour": [
+            "Yellow"
+          ],
+          "pattern": "solid"
+        }
+      ]
+    },
+    {
+      "id": "p003",
+      "source": "pinterest",
+      "rating": "good",
+      "setting": "beach",
+      "weather": "hot",
+      "gender": "feminine",
+      "occasion": "casual",
+      "reasons": [
+        "tonal cream head to toe",
+        "starfish dress with a shell necklace and shell bag: one motif carried through"
+      ],
+      "notes": "Beach cover-up look the user shared.",
+      "items": [
+        {
+          "category": "dresses",
+          "subcategory": "mini dress",
+          "name": "cream crochet one-shoulder mini dress with starfish",
+          "colour": [
+            "Cream"
+          ],
+          "pattern": "solid",
+          "material": "crochet",
+          "fit": "relaxed"
+        },
+        {
+          "category": "accessories",
+          "subcategory": "necklace",
+          "name": "shell necklace",
+          "colour": [
+            "Cream"
+          ],
+          "pattern": "solid"
+        },
+        {
+          "category": "accessories",
+          "subcategory": "bag",
+          "name": "shell bead mini bag",
+          "colour": [
+            "Cream"
+          ],
+          "pattern": "solid"
+        }
+      ]
+    },
+    {
+      "id": "p004",
+      "source": "pinterest",
+      "rating": "good",
+      "setting": "beach",
+      "weather": "hot",
+      "gender": "feminine",
+      "occasion": "date-night",
+      "reasons": [
+        "print top with a plain white skirt",
+        "navy bag picks up the blue of the print",
+        "white sandals keep it light"
+      ],
+      "notes": "Yacht evening look the user shared.",
+      "items": [
+        {
+          "category": "tops",
+          "subcategory": "halter top",
+          "name": "blue and white scarf print halter top",
+          "colour": [
+            "White",
+            "Blue"
+          ],
+          "pattern": "abstract",
+          "material": "silk"
+        },
+        {
+          "category": "bottoms",
+          "subcategory": "mini skirt",
+          "name": "white mini skirt",
+          "colour": [
+            "White"
+          ],
+          "pattern": "solid",
+          "fit": "fitted"
+        },
+        {
+          "category": "accessories",
+          "subcategory": "bag",
+          "name": "navy mini top-handle bag",
+          "colour": [
+            "Navy"
+          ],
+          "pattern": "solid",
+          "material": "leather"
+        },
+        {
+          "category": "shoes",
+          "subcategory": "sandals",
+          "name": "white thong heeled sandals",
+          "colour": [
+            "White"
+          ],
+          "pattern": "solid"
+        }
+      ]
+    },
+    {
+      "id": "p005",
+      "source": "pinterest",
+      "rating": "good",
+      "setting": "beach",
+      "weather": "hot",
+      "gender": "feminine",
+      "occasion": "casual",
+      "reasons": [
+        "plain ivory top with a textured crochet skirt",
+        "minimal jewellery"
+      ],
+      "notes": "Evening beach look the user shared.",
+      "items": [
+        {
+          "category": "tops",
+          "subcategory": "halter top",
+          "name": "ivory satin halter top",
+          "colour": [
+            "Cream"
+          ],
+          "pattern": "solid",
+          "material": "satin",
+          "fit": "relaxed"
+        },
+        {
+          "category": "bottoms",
+          "subcategory": "mini skirt",
+          "name": "olive crochet mini skirt",
+          "colour": [
+            "Olive"
+          ],
+          "pattern": "solid",
+          "material": "crochet",
+          "fit": "fitted"
+        },
+        {
+          "category": "accessories",
+          "subcategory": "bracelet",
+          "name": "silver bangle",
+          "colour": [
+            "Silver"
+          ],
+          "pattern": "solid",
+          "material": "metal"
+        }
+      ]
+    },
+    {
+      "id": "p006",
+      "source": "pinterest",
+      "rating": "good",
+      "setting": "beach",
+      "weather": "hot",
+      "gender": "feminine",
+      "occasion": "date-night",
+      "reasons": [
+        "busy sequin floral skirt with a plain white top"
+      ],
+      "notes": "Outfit idea the user shared.",
+      "items": [
+        {
+          "category": "tops",
+          "subcategory": "one-shoulder top",
+          "name": "white one-shoulder knot top",
+          "colour": [
+            "White"
+          ],
+          "pattern": "solid",
+          "material": "cotton",
+          "fit": "fitted"
+        },
+        {
+          "category": "bottoms",
+          "subcategory": "mini skirt",
+          "name": "pink sequin floral fringe mini skirt",
+          "colour": [
+            "Pink",
+            "Sky Blue"
+          ],
+          "pattern": "floral",
+          "material": "sequin",
+          "fit": "fitted"
+        }
+      ]
     }
   ]
 }

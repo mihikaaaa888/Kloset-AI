@@ -574,8 +574,12 @@ function travelScore(item: ClothingItem, profile: UserProfile | null): number {
 // Trip looks: what suits the place. Strong enough to beat the everyday
 // favourites (leggings and sneakers at the beach), not the hard rules.
 const BEACH_WEAR = /linen|cotton|shorts|sundress|kaftan|cover.?up|sarong|straw|crochet|cami|tank|sleeveless|halter|slip.?on|espadrille/
-const BEACH_SHOES = /sandal|slide|flip.?flop|espadrille|kolhapuri/
-const NOT_BEACH = /legging|jeans|sweater|jumper|knit|boot|wool|turtleneck|roll.?neck|blazer|tailored|coat|puffer|sweatshirt|hoodie/
+const BEACH_SHOES = /sandal|slide|flip.?flop|espadrille|kolhapuri|thong/
+const BOHO = /crochet|\bnet\b|netted|mesh|macrame|open.?knit|fringe|tassel|shell|raffia|straw|kaftan|caftan|sarong|cover.?up|halter|strapless|bandeau|tube top|corset|\bbow\b|ruffle|tiered|peasant|smock|co.?ord|scarf top|broderie|eyelet|lace/
+const BEACH_ACCESSORY = /shell|cowrie|puka|starfish|straw|raffia|rattan|wicker|crochet|woven|beaded|bead|flower|claw clip|sunglass|sun hat|bucket hat|anklet|scarf|gold|chain.?mail|metallic|mesh|cuff|bangle/
+// Beach glam for sunset and dinner: sequins, flower details, sheer ruffles.
+const BEACH_GLAM = /sequin|embellish|appliqu|flower|orchid|chiffon|sheer|organza|metallic|satin/
+const EVERYDAY = /legging|jeans|sweater|jumper|\bknit\b|boot|wool|turtleneck|roll.?neck|blazer|tailored|coat|puffer|sweatshirt|hoodie|t-?shirt|\btee\b|flare|jogger|cargo|denim jacket|shirt jacket/
 const WALKING_SHOES = /sneaker|trainer|samba|loafer|ballet|\bflats?\b|walking|mary.?jane/
 const WARM_WEAR = /sweater|jumper|knit|turtleneck|roll.?neck|wool|cashmere|thermal|fleece|coat|puffer|parka|padded|cardigan|long.?sleeve|boot/
 const NOT_COLD = /cami|tank|sleeveless|halter|tube|crop|shorts|sandal|slide|flip.?flop|linen|mini|strappy/
@@ -585,12 +589,32 @@ function settingScore(item: ClothingItem, request: StyleRequest): number {
   const words = `${item.name} ${item.subcategory ?? ''} ${item.material ?? ''}`.toLowerCase()
   switch (request.setting) {
     case 'beach': {
+      // Beach and boho: colour, florals and prints, crochet and net, skirts,
+      // dresses, shorts, linen, shells and straw, sandals. Strong enough to
+      // beat the everyday favourites (jeans, tees, sneakers) on a beach day.
+      const dinner = request.occasion === 'date-night'
       let score = 0
-      if (item.category === 'shoes') score += BEACH_SHOES.test(words) ? 10 : /heel|pump|stiletto/.test(words) && request.occasion !== 'date-night' ? -6 : -3
-      else if (/shorts/.test(words)) score += 6
-      else if (NOT_BEACH.test(words)) score -= 10
-      else if (BEACH_WEAR.test(words)) score += 6
-      if (item.category === 'dresses' && !/satin|sequin|velvet|bodycon/.test(words)) score += 3
+      if (item.category === 'shoes') {
+        if (BEACH_SHOES.test(words)) score += 12
+        else if (/heel|pump|stiletto|platform/.test(words)) score += dinner && /strap|sandal|mule/.test(words) ? 4 : -6
+        else score -= 8 // sneakers, Sambas, flats, boots
+      } else if (item.category === 'accessories') {
+        if (BEACH_ACCESSORY.test(words)) score += 10
+        else if (/leather|structured|briefcase|laptop/.test(words)) score -= 3
+      } else {
+        if (BOHO.test(words)) score += 12
+        else if (/linen/.test(words)) score += 8
+        else if (EVERYDAY.test(words)) score -= 14
+        else if (BEACH_WEAR.test(words)) score += 6
+        if (item.category === 'dresses' && !/velvet|wool|sweater/.test(words)) score += 4
+        if (/\bskirt\b|sarong/.test(words)) score += 3
+        if (BEACH_GLAM.test(words)) score += dinner ? 10 : 4
+        if (['floral', 'tropical', 'abstract', 'paisley'].includes(item.pattern) || /floral|flower|tropical|print|paisley|tie.?dye|hibiscus|palm/.test(words)) score += 6
+        // Light and bright colours over black.
+        const main = (item.colour[0] ?? '').toLowerCase()
+        if (accentColour(item) !== null || /^(white|off white|ivory|cream)$/.test(main)) score += 4
+        else if (main === 'black' && !dinner) score -= 4
+      }
       return score
     }
     case 'city': {
@@ -647,6 +671,8 @@ function scoreItem(
 
   // Duplicate guard
   if (alreadySelected.some((s) => s.id === item.id)) return -9999
+  // A matching print set goes together: the co-ord pants with the co-ord top.
+  if (alreadySelected.some((piece) => isPrintSet(item, piece))) score += 14
   if (isBusinessMeetingRequest(request) && isUnsuitableForBusinessMeeting(item)) return -9999
   // Keep one print as the focal point; only pair it with solid pieces unless
   // the user later supplies their print-mixing guidance.
@@ -669,6 +695,28 @@ function scoreItem(
     const mutedWarm = (piece: ClothingItem) => piece.colour.some((c) => /^(brown|olive|khaki|chocolate)$/i.test(c.trim()))
     const mainPieces = alreadySelected.filter((piece) => ['tops', 'bottoms', 'dresses'].includes(piece.category))
     if ((coolPastel(item) && mainPieces.some(mutedWarm)) || (mutedWarm(item) && mainPieces.some(coolPastel))) score -= 12
+  }
+  // Pastels go together (butter yellow with mint, peach with lilac): soft
+  // colours read as one family, so a pastel look gets a nudge.
+  if (['tops', 'bottoms', 'dresses'].includes(item.category) && isPastel(item)) {
+    const mainPieces = alreadySelected.filter((piece) => ['tops', 'bottoms', 'dresses'].includes(piece.category))
+    if (mainPieces.some(isPastel)) score += 5
+  }
+  // One metal: gold with gold, silver with silver.
+  const metal = metalOf(item)
+  if (metal !== null && alreadySelected.some((piece) => { const other = metalOf(piece); return other !== null && other !== metal })) score -= 8
+  // Accessories pick up a colour from the clothes: a navy bag with a blue
+  // print, a yellow flower clip with a yellow top.
+  if (item.category === 'accessories' || item.category === 'shoes') {
+    const mine = echoColours(item)
+    const worn = new Set(alreadySelected.filter((piece) => ['tops', 'bottoms', 'dresses'].includes(piece.category)).flatMap(echoColours))
+    if (mine.some((colour) => worn.has(colour))) score += request.setting === 'beach' ? 7 : 4
+  }
+  // A beach motif carried through (shell necklace with a starfish dress).
+  if (request.setting === 'beach') {
+    const motif = (piece: ClothingItem) => (`${piece.name} ${piece.subcategory ?? ''}`.toLowerCase().match(/shell|starfish|cowrie|flower|floral|hibiscus|orchid/g) ?? []).map((m) => (m === 'floral' || m === 'hibiscus' || m === 'orchid' ? 'flower' : m === 'starfish' || m === 'cowrie' ? 'shell' : m))
+    const mine = motif(item)
+    if (mine.length && alreadySelected.some((piece) => motif(piece).some((m) => mine.includes(m)))) score += 4
   }
   const itemFit = `${item.fit ?? ''} ${item.name}`.toLowerCase()
   if (item.category === 'bottoms' && /loose|oversized|wide-leg/.test(itemFit)) {
@@ -949,24 +997,62 @@ function accentColour(piece: ClothingItem): string | null {
 // A busy print (wavy, floral, abstract, animal, geometric) is the outfit's
 // statement: everything else on the clothes and shoes stays neutral. Stripes
 // and checks are classics and don't count.
+// Colour families an accessory can echo. Navy and blue count as one, as do
+// pinks, yellows, greens. Plain neutrals don't count.
+const ECHO_FAMILIES: Array<[RegExp, string]> = [
+  [/navy|cobalt|blue|denim|teal|aqua|turquoise/, 'blue'], [/hot pink|pink|blush|rose|fuchsia|magenta/, 'pink'],
+  [/yellow|mustard|lemon|butter/, 'yellow'], [/green|sage|mint|olive|lime|seafoam/, 'green'], [/red|burgundy|maroon|wine/, 'red'],
+  [/orange|coral|peach|apricot|rust|terracotta/, 'orange'], [/purple|lilac|lavender|plum|violet/, 'purple'],
+]
+function echoColours(piece: ClothingItem): string[] {
+  const words = `${piece.colour.join(' ')} ${coloursFromName(piece.name).join(' ')}`.toLowerCase()
+  return ECHO_FAMILIES.filter(([pattern]) => pattern.test(words)).map(([, family]) => family)
+}
+const PASTEL = /pastel|butter|lemon|mint|peach|apricot|blush|baby pink|light pink|powder|lilac|lavender|sky blue|baby blue|light blue|seafoam|sage/
+function isPastel(piece: ClothingItem): boolean {
+  return PASTEL.test(`${piece.colour.join(' ')} ${piece.name}`.toLowerCase())
+}
+/** The metal of a shoe or accessory, if it's clearly gold or silver. */
+function metalOf(piece: ClothingItem): 'gold' | 'silver' | null {
+  if (piece.category !== 'accessories' && piece.category !== 'shoes') return null
+  const words = `${piece.colour.join(' ')} ${piece.name}`.toLowerCase()
+  const gold = /\bgold|brass/.test(words)
+  const silver = /silver|chrome|pewter/.test(words)
+  return gold === silver ? null : gold ? 'gold' : 'silver'
+}
 function isBusyPrint(piece: ClothingItem): boolean {
   if (piece.category === 'accessories') return false
   const words = `${piece.name} ${piece.subcategory ?? ''}`.toLowerCase()
   return ['floral', 'abstract', 'animal-print', 'geometric'].includes(piece.pattern) || /\bprint(ed)?\b|wavy|swirl|zebra|leopard|paisley|psychedelic/.test(words)
 }
-function coloursClash(item: ClothingItem, selected: ClothingItem[]): boolean {
-  if ((isBusyPrint(item) && selected.some((piece) => accentColour(piece) !== null))
+// A matching set (a floral co-ord top and pants) reads as one piece, not two prints.
+const CO_ORD = /co.?ord|\bset\b|matching/i
+function isPrintSet(a: ClothingItem, b: ClothingItem): boolean {
+  return isBusyPrint(a) && isBusyPrint(b) && (CO_ORD.test(a.name) || CO_ORD.test(b.name) || (a.pattern === b.pattern && (a.colour[0] ?? '') === (b.colour[0] ?? '')))
+}
+function coloursClash(item: ClothingItem, selected: ClothingItem[], setting?: TripSetting): boolean {
+  // Beach and boho looks are meant to have colour and print: a print can take
+  // one colour with it, and a matching print set is fine. Two unrelated
+  // prints, or more than two colours, still clash.
+  const beach = setting === 'beach'
+  if (beach) {
+    if (isBusyPrint(item) && selected.some((piece) => isBusyPrint(piece) && !isPrintSet(item, piece))) return true
+  } else if ((isBusyPrint(item) && selected.some((piece) => accentColour(piece) !== null))
     || (accentColour(item) !== null && selected.some(isBusyPrint))) return true
   if (isRed(item) && selected.some(isRed)) return true
   if ((isBrown(item) && selected.some(isGrey)) || (isGrey(item) && selected.some(isBrown))) return true
   const accent = accentColour(item)
-  return accent !== null && selected.some((piece) => { const other = accentColour(piece); return other !== null && other !== accent })
+  if (accent === null) return false
+  // A beach look can be all pastels (butter yellow, mint, a peach flower).
+  if (beach && isPastel(item) && selected.every((piece) => accentColour(piece) === null || isPastel(piece))) return false
+  const others = new Set(selected.map(accentColour).filter((other): other is string => other !== null && other !== accent))
+  return others.size > (beach ? 1 : 0)
 }
 
 function allowedWith(i: ClothingItem, request: StyleRequest, selected: ClothingItem[]): boolean {
   const category = i.category
   if ((isCasualPrintKnit(i) && selected.some(isDressySkirt)) || (isDressySkirt(i) && selected.some(isCasualPrintKnit))) return false
-  if (coloursClash(i, selected)) return false
+  if (coloursClash(i, selected, request.setting)) return false
   if (isBusinessMeetingRequest(request) && isUnsuitableForBusinessMeeting(i)) return false
   if (unsuitableFor(i, request.occasion)) return false
   // A kurta or kurti goes with palazzos, straight pants, jeans or a long skirt, not a mini.
