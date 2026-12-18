@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useRef, useState, type PointerEvent } from 'react'
 import { Link } from 'react-router-dom'
-import { Heart, RotateCcw, Shirt, ThumbsDown } from 'lucide-react'
+import { Heart, RotateCcw, Shirt, Star } from 'lucide-react'
 import { buildDiscoverQueries, buildExploreQueries, buildHunchQueries, filterForUser, pluralPiece, type DiscoverQuery, type TasteHunch } from '@/lib/discoverFeed'
 import { fetchLiveProducts, useLiveProducts, type LiveProduct } from '@/lib/liveShop'
 import { learnTasteProfile, scoreRecommendationFeedback, traitsFromWardrobe, type RecommendationFeedback, type RecommendationTraits } from '@/lib/recommendationFeedback'
@@ -149,7 +149,6 @@ export function ForYouPage() {
   const feedback = useRecommendationStore((state) => state.feedbackByUser[userId] ?? [])
   const recordFeedback = useRecommendationStore((state) => state.recordFeedback)
   const clearSwipeFeedback = useRecommendationStore((state) => state.clearSwipeFeedback)
-  const [ratedThisSession, setRatedThisSession] = useState(0)
   const [dragX, setDragX] = useState(0)
   const [swiping, setSwiping] = useState(false)
   // "Not sure" cards: hidden for this visit, nothing recorded.
@@ -200,7 +199,7 @@ export function ForYouPage() {
       const cards = cardsForSearches(queries, filterForUser(items, profile, taste, new Set()), taken)
       if (!cards.length) return
       setProbeCards((current) => [...cards, ...current])
-      setHunchNote(hunch ? `You seem to like ${hunch.dimension === 'styles' ? `a ${hunch.value} style` : hunch.dimension === 'pieces' ? pluralPiece(hunch.value) : hunch.value}. A few quick ones to be sure.` : 'A few styles you haven’t tried yet. Keep or skip?')
+      setHunchNote(hunch ? `You seem to like ${hunch.dimension === 'styles' ? `a ${hunch.value} style` : hunch.dimension === 'pieces' ? pluralPiece(hunch.value) : hunch.value}. A few quick ones to be sure.` : null)
     })
   }
   const shopLeft = deck.filter((entry) => entry.kind === 'shop').length
@@ -215,7 +214,7 @@ export function ForYouPage() {
   }, [shopLeft, liveLoading, liveStatus, live.items.length])
 
   const card = deck[0]
-  const decide = (action: 'like' | 'dislike') => {
+  const decide = (action: 'like' | 'dislike', stars?: number) => {
     if (!card) return
     const traits = card.kind === 'shop' ? card.item.search.traits : card.traits
     recordFeedback(userId, {
@@ -223,6 +222,7 @@ export function ForYouPage() {
       itemId: card.id,
       action,
       traits,
+      ...(stars ? { stars } : {}),
       createdAt: new Date().toISOString(),
     })
     if (card.kind === 'shop') {
@@ -230,7 +230,6 @@ export function ForYouPage() {
       probe(sessionVotes.current)
     }
     if (!deck.slice(1).some((entry) => entry.kind === 'shop' && entry.note)) setHunchNote(null)
-    setRatedThisSession((current) => current + 1)
     setDragX(0)
     setSwiping(false)
   }
@@ -261,16 +260,14 @@ export function ForYouPage() {
   return (
     <main className="min-h-screen bg-warm-cream px-5 pb-28 pt-28 md:pt-32">
       <div className="mx-auto max-w-5xl">
-        <p className="mb-2 text-xs uppercase tracking-[0.24em] text-text-muted">Optional · made for your taste</p>
         <div className="mb-8 flex items-end justify-between gap-4">
           <div>
             <h1 className="font-display text-4xl text-text-primary sm:text-5xl">For you</h1>
-            <p className="mt-2 max-w-xl text-sm text-text-muted">Swipe as many or as few as you like: right for pieces you like, left for ones you’d skip. Every swipe tunes your daily outfits, Shop and Kaia.</p>
+            <p className="mt-2 max-w-xl text-sm text-text-muted">How ready would you be to wear it? Tap 1 to 5 stars. Each rating teaches Kloset your taste for your daily outfits, Shop and Kaia.</p>
           </div>
           <Link to="/home" className="shrink-0 text-xs text-text-muted underline-offset-4 hover:text-text-primary hover:underline">Done for now</Link>
         </div>
 
-        <div className="grid items-start gap-10 lg:grid-cols-[minmax(0,1fr)_320px]">
         <div>
 
         {!card && live.loading ? (
@@ -301,24 +298,23 @@ export function ForYouPage() {
                 {dragX < -28 && <span className="absolute right-5 top-5 rounded-lg border-2 border-rose-700 bg-white/90 px-3 py-1 text-sm font-bold uppercase tracking-widest text-rose-800">Skip</span>}
               </div>
             </article>
-            <div className="mt-5 flex items-center justify-center gap-5">
-              <button onClick={() => decide('dislike')} aria-label="Show me fewer like this" className="flex h-14 w-14 items-center justify-center rounded-full border border-text-primary/15 bg-surface text-text-muted transition hover:border-rose-300 hover:text-rose-700"><ThumbsDown size={21} /></button>
-              <button onClick={notSure} className="h-10 rounded-full px-4 text-xs text-text-muted transition hover:bg-text-primary/5 hover:text-text-primary">Not sure</button>
-              <button onClick={() => decide('like')} aria-label="I like this" className="flex h-14 w-14 items-center justify-center rounded-full bg-deep-purple text-butter-yellow transition hover:scale-105"><Heart size={22} /></button>
-            </div>
-            <p className="mt-3 text-center text-xs text-text-muted">← Skip this style · Like this style → <span className="tabular-nums">· {ratedThisSession} rated this visit</span></p>
+            <StarRating
+              key={card.id}
+              onRate={(stars) => {
+                // 3 is "maybe": hidden for this visit, nothing learned.
+                if (stars === 3) notSure()
+                else decide(stars >= 4 ? 'like' : 'dislike', stars)
+              }}
+            />
           </div>
         ) : (
           <div className="mx-auto flex max-w-lg flex-col items-center rounded-3xl border border-text-primary/10 bg-surface px-8 py-14 text-center shadow-lifted">
             <Heart size={28} className="text-deep-purple" />
             <h2 className="mt-4 font-display text-3xl text-text-primary">You’re all caught up</h2>
             <p className="mt-2 text-sm text-text-muted">Your choices are saved and will shape future recommendations.</p>
-            <button onClick={() => { clearSwipeFeedback(userId); setRatedThisSession(0); setSkipped(new Set()); setProbeCards([]); setHunchNote(null); sessionVotes.current = []; checkedHunches.current.clear() }} className="mt-6 inline-flex items-center gap-2 rounded-full bg-deep-purple px-5 py-3 text-sm text-butter-yellow"><RotateCcw size={16} /> Start over</button>
+            <button onClick={() => { clearSwipeFeedback(userId); setSkipped(new Set()); setProbeCards([]); setHunchNote(null); sessionVotes.current = []; checkedHunches.current.clear() }} className="mt-6 inline-flex items-center gap-2 rounded-full bg-deep-purple px-5 py-3 text-sm text-butter-yellow"><RotateCcw size={16} /> Start over</button>
           </div>
         )}
-        </div>
-
-        <TastePanel taste={taste} />
         </div>
       </div>
     </main>
@@ -330,62 +326,35 @@ function PairingImage({ item }: { item: ClothingItem }) {
   return imageUrl ? <img src={imageUrl} alt={item.name} draggable={false} className="h-full min-h-0 w-full object-cover" /> : <div className="flex h-full items-center justify-center bg-cream-200"><Shirt size={36} className="text-text-muted/50" /></div>
 }
 
-const CHIP_GROUPS: { key: keyof ReturnType<typeof learnTasteProfile>['loves']; label: string }[] = [
-  { key: 'colours', label: 'Colours' },
-  { key: 'patterns', label: 'Patterns' },
-  { key: 'styles', label: 'Style' },
-  { key: 'materials', label: 'Fabrics' },
-  { key: 'pieces', label: 'Pieces' },
-]
+const STAR_LABELS = ['Wouldn’t wear it', 'Probably not', 'Maybe', 'I’d wear it', 'I’d wear it today']
 
-const titleCase = (value: string) => value.replace(/(^|[\s-])\w/g, (m) => m.toUpperCase())
-
-/** What Kloset has learned so far, updated with every swipe and outfit rating. */
-function TastePanel({ taste }: { taste: ReturnType<typeof learnTasteProfile> }) {
-  const hasLoves = CHIP_GROUPS.some(({ key }) => taste.loves[key].length) || taste.patternLean
-  const hasAvoids = CHIP_GROUPS.some(({ key }) => taste.avoids[key].length)
+/** Five stars for how ready they'd be to wear it. Tap a star to rate. */
+function StarRating({ onRate }: { onRate: (stars: number) => void }) {
+  const [hover, setHover] = useState(0)
   return (
-    <aside aria-live="polite" aria-label="Your taste so far" className="rounded-3xl border border-text-primary/10 bg-surface p-6 lg:sticky lg:top-28">
-      <h2 className="font-display text-2xl text-text-primary">Your taste so far</h2>
-      <p className="mt-1 text-xs text-text-muted">From {taste.ratedCount} rating{taste.ratedCount === 1 ? '' : 's'}: swipes here, thumbs on outfits, and looks you saved or wore.</p>
-
-      {!hasLoves && !hasAvoids ? (
-        <p className="mt-5 text-sm leading-relaxed text-text-muted">
-          {taste.ratedCount < 4 ? 'Rate a few pieces and Kloset will start to spot what you love — colours, prints, fabrics and styles.' : 'No clear pattern yet. Keep going and it will sharpen.'}
-        </p>
-      ) : (
-        <div className="mt-5 space-y-5">
-          {taste.patternLean && (
-            <p className="font-display text-lg italic text-text-primary">
-              {taste.patternLean === 'prints' ? 'You lean towards prints.' : 'You lean towards solids.'}
-            </p>
-          )}
-          {hasLoves && <TasteChips title="You love" groups={taste.loves} tone="love" />}
-          {hasAvoids && <TasteChips title="Not for you" groups={taste.avoids} tone="avoid" />}
-        </div>
-      )}
-    </aside>
-  )
-}
-
-function TasteChips({ title, groups, tone }: { title: string; groups: ReturnType<typeof learnTasteProfile>['loves']; tone: 'love' | 'avoid' }) {
-  return (
-    <div>
-      <p className="mb-2 text-2xs uppercase tracking-ultra-wide text-text-muted">{title}</p>
-      <dl className="space-y-2">
-        {CHIP_GROUPS.filter(({ key }) => groups[key].length).map(({ key, label }) => (
-          <div key={key} className="flex flex-wrap items-baseline gap-1.5">
-            <dt className="w-16 shrink-0 text-xs text-text-muted">{label}</dt>
-            {groups[key].map((value) => (
-              <dd key={value} className={tone === 'love'
-                ? 'rounded-full bg-butter-yellow/15 px-2.5 py-0.5 text-xs text-text-primary'
-                : 'rounded-full border border-text-primary/15 px-2.5 py-0.5 text-xs text-text-muted line-through decoration-text-muted/50'}>
-                {titleCase(value)}
-              </dd>
-            ))}
-          </div>
-        ))}
-      </dl>
+    <div className="mt-5 flex flex-col items-center">
+      <div role="radiogroup" aria-label="How ready would you be to wear it?" className="flex items-center gap-1" onMouseLeave={() => setHover(0)}>
+        {[1, 2, 3, 4, 5].map((stars) => {
+          const lit = stars <= hover
+          return (
+            <button
+              key={stars}
+              type="button"
+              role="radio"
+              aria-checked={false}
+              aria-label={`${stars} ${stars === 1 ? 'star' : 'stars'}: ${STAR_LABELS[stars - 1]}`}
+              onMouseEnter={() => setHover(stars)}
+              onFocus={() => setHover(stars)}
+              onBlur={() => setHover(0)}
+              onClick={() => onRate(stars)}
+              className="flex h-12 w-12 items-center justify-center rounded-full transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-butter-yellow active:scale-90"
+            >
+              <Star size={30} strokeWidth={1.5} className={lit ? 'text-deep-purple' : 'text-text-primary/30'} fill={lit ? 'currentColor' : 'none'} />
+            </button>
+          )
+        })}
+      </div>
+      <p className="mt-1 h-4 text-xs text-text-muted" aria-hidden="true">{hover ? STAR_LABELS[hover - 1] : ''}</p>
     </div>
   )
 }

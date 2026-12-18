@@ -19,10 +19,20 @@ export interface TripRequest {
   days: number
   weather: WeatherCondition
   extras: TripExtra[]
+  /** First day, local date "YYYY-MM-DD". Optional: a plan can be made without dates. */
+  startDate?: string
+  /** The itinerary, if they have one: a short note per day ("brunch then museum", "sangeet"), keyed by day number. */
+  notes?: Record<number, string>
 }
+
+export const MAX_NOTE = 80
 
 export interface TripLook {
   label: string
+  /** The day's itinerary note, if one was given. */
+  note?: string
+  /** Which day of the trip it's for (1 = travel day); null for an extra worn any day, like a dinner out. */
+  day: number | null
   occasion: Occasion
   outfit: OutfitSuggestion | null
 }
@@ -78,31 +88,49 @@ function packingLimits(request: TripRequest): Record<ClothingCategory, number> {
 }
 
 /** The looks the trip needs, in order. The trip home re-wears the travel-day look. */
-type Slot = { label: string; occasion: Occasion; setting?: TripSetting }
+type Slot = { label: string; day: number | null; occasion: Occasion; setting?: TripSetting; note?: string }
+/** What a day's itinerary note asks for. First match wins: functions, then active, travel, evening, beach, work. */
+export function slotForNote(note: string, place: TripSetting): Pick<Slot, 'occasion' | 'setting'> {
+  const text = note.toLowerCase()
+  if (/\b(wedding|sangeet|mehndi|mehendi|haldi|reception|puja\b|pooja|function|ceremony|engagement|roka|cocktail|party|festival|diwali|eid\b|garba)/.test(text)) return { occasion: 'special-event', setting: place }
+  if (/\b(hike|hiking|trek|gym|run(ning)?\b|cycl|bike|safari|climb|yoga|rafting|ski(ing)?\b|sport)/.test(text)) return { occasion: 'gym', setting: 'active' }
+  if (/\b(flight|fly(ing)?\b|airport|train|drive|road.?trip|travel|check.?out|depart|head home|bus\b)/.test(text)) return { occasion: 'travel' }
+  if (/\b(dinner|date\b|club|bars?\b|night out|drinks|concert|shows?\b|theatre|theater)/.test(text)) return { occasion: 'date-night', setting: place }
+  if (/\b(beach|pool|swim|snorkel|boat|cruise|island|surf)/.test(text)) return { occasion: 'casual', setting: 'beach' }
+  if (/\b(meeting|work|conference|office|client|presentation)/.test(text)) return { occasion: 'work', setting: place }
+  return { occasion: 'casual', setting: place }
+}
+
 function schedule(request: TripRequest): Slot[] {
   const { days, destination, extras } = request
   const place: TripSetting = destination
-  // The travel day dresses for the journey (no setting): comfort and a layer.
-  const looks: Slot[] = [{ label: 'Day 1: travel day', occasion: 'travel' }]
+  const noteFor = (day: number) => request.notes?.[day]?.trim().slice(0, MAX_NOTE) || undefined
+  const fromNote = (day: number, note: string): Slot => ({ ...slotForNote(note, place), label: `Day ${day}`, day, note })
+
+  // Day 1 dresses for the journey (no setting): comfort and a layer, unless the note says otherwise.
+  const firstNote = noteFor(1)
+  const looks: Slot[] = [firstNote ? fromNote(1, firstNote) : { label: 'Day 1: travel day', day: 1, occasion: 'travel' }]
   // Full days between arriving and the trip home.
   const fullDays = Math.max(1, days - (days > 2 ? 2 : 1))
   const special: Slot[] = []
-  if (extras.includes('active')) special.push({ label: 'active day', occasion: 'gym', setting: 'active' })
-  if (extras.includes('pool')) special.push({ label: 'pool or beach day', occasion: 'casual', setting: 'beach' })
+  if (extras.includes('active')) special.push({ label: 'active day', day: null, occasion: 'gym', setting: 'active' })
+  if (extras.includes('pool')) special.push({ label: 'pool or beach day', day: null, occasion: 'casual', setting: 'beach' })
   for (let day = 0; day < fullDays; day++) {
     const number = day + 2
+    const note = noteFor(number)
+    if (note) { looks.push(fromNote(number, note)); continue }
     // Festive trips: every other full day is a function, starting with the first.
     if (destination === 'festive' && day % 2 === 0) {
-      looks.push({ label: `Day ${number}: function`, occasion: 'special-event', setting: place })
+      looks.push({ label: `Day ${number}: function`, day: number, occasion: 'special-event', setting: place })
       continue
     }
     // Extras take the later days, so the first full day is an easy one.
     const extra = day > 0 ? special.shift() : undefined
-    looks.push(extra ? { ...extra, label: `Day ${number}: ${extra.label}` } : { label: `Day ${number}`, occasion: 'casual', setting: place })
+    looks.push(extra ? { ...extra, label: `Day ${number}: ${extra.label}`, day: number } : { label: `Day ${number}`, day: number, occasion: 'casual', setting: place })
   }
   // Anything that didn't get its own day (a short trip) still gets a look.
   for (const extra of special) looks.push({ ...extra, label: extra.label[0].toUpperCase() + extra.label.slice(1) })
-  if (extras.includes('dinner')) looks.push({ label: 'Dinner out', occasion: 'date-night', setting: place })
+  if (extras.includes('dinner')) looks.push({ label: 'Dinner out', day: null, occasion: 'date-night', setting: place })
   return looks
 }
 
@@ -184,13 +212,117 @@ export async function planTrip(
       for (const { item } of outfit.items) packed.set(item.id, item)
       previous = outfit.items.filter(({ role }) => role === 'top' || role === 'dress').map(({ item }) => item.id)
     }
-    looks.push({ label: slot.label, occasion: slot.occasion, outfit })
+    looks.push({ label: slot.label, note: slot.note, day: slot.day, occasion: slot.occasion, outfit })
   }
-  // The trip home: the travel-day look again, so nothing extra is packed for it.
-  if (days > 2) looks.push({ label: `Day ${days}: travel home`, occasion: 'travel', outfit: looks[0].outfit })
+  // The trip home: the travel-day look again, so nothing extra is packed for it,
+  // unless the itinerary has its own plan for that day.
+  if (days > 2) {
+    const homeNote = request.notes?.[days]?.trim().slice(0, MAX_NOTE)
+    if (homeNote) {
+      const slot = { ...slotForNote(homeNote, request.destination), label: `Day ${days}`, day: days, note: homeNote }
+      const result = await buildOutfitNow({ occasion: slot.occasion, setting: slot.setting, weather: request.weather, mood: 'relaxed' }, wardrobe.filter((item) => packed.has(item.id)).length >= 3 ? wardrobe.filter((item) => packed.has(item.id)) : wardrobe, profile, attempt * 17 + 99, feedback, previous)
+      if (result.suggestion) for (const { item } of result.suggestion.items) packed.set(item.id, item)
+      looks.push({ ...slot, outfit: result.suggestion })
+    } else {
+      looks.push({ label: `Day ${days}: travel home`, day: days, occasion: 'travel', outfit: looks[0].outfit })
+    }
+  }
 
   const packList = [...packed.values()].sort((a, b) => CATEGORY_ORDER.indexOf(a.category) - CATEGORY_ORDER.indexOf(b.category))
   const reminders = request.destination === 'beach' || request.extras.includes('pool') ? ['Swimwear (Kloset doesn\'t keep swimwear yet)'] : []
   console.log('[trip] planned', { destination: request.destination, days, looks: looks.length, pieces: packList.length, missing: looks.filter((look) => !look.outfit).length })
   return { request, looks, packList, gaps: findGaps(request, wardrobe, looks), reminders }
+}
+
+// ─── Saved trips ──────────────────────────────────────────────────────────────
+// A saved trip keeps the plan as it was (piece ids per look), with its dates,
+// so Home can show the same look on each day. Pieces deleted since are skipped.
+
+export interface SavedTripLook {
+  label: string
+  note?: string
+  day: number | null
+  occasion: Occasion
+  itemIds: string[]
+}
+
+export interface SavedTrip {
+  id: string
+  name: string
+  /** First day of the trip, local date "YYYY-MM-DD". */
+  startDate: string
+  days: number
+  destination: TripDestination
+  weather: WeatherCondition
+  extras: TripExtra[]
+  notes?: Record<number, string>
+  looks: SavedTripLook[]
+  packItemIds: string[]
+  gaps: TripGap[]
+  reminders: string[]
+  createdAt: string
+}
+
+export const MAX_TRIP_NAME = 80
+
+/** Today as a local date "YYYY-MM-DD" (not UTC: a trip day starts at local midnight). */
+export function localDateKey(date = new Date()): string {
+  const pad = (n: number) => String(n).padStart(2, '0')
+  return `${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())}`
+}
+
+function dayIndex(dateKey: string): number {
+  const [y, m, d] = dateKey.split('-').map(Number)
+  return Math.round(Date.UTC(y, m - 1, d) / 86_400_000)
+}
+
+/** The trip's last day, "YYYY-MM-DD". */
+export function tripEndDate(trip: Pick<SavedTrip, 'startDate' | 'days'>): string {
+  const [y, m, d] = trip.startDate.split('-').map(Number)
+  return localDateKey(new Date(y, m - 1, d + trip.days - 1))
+}
+
+/**
+ * Where today falls: the day of the trip (1 = travel day), days until it starts,
+ * or past. Days are counted on local dates.
+ */
+export function tripTiming(trip: Pick<SavedTrip, 'startDate' | 'days'>, today = localDateKey()):
+  { kind: 'upcoming'; daysUntil: number } | { kind: 'during'; day: number } | { kind: 'past' } {
+  const offset = dayIndex(today) - dayIndex(trip.startDate)
+  if (offset < 0) return { kind: 'upcoming', daysUntil: -offset }
+  if (offset < trip.days) return { kind: 'during', day: offset + 1 }
+  return { kind: 'past' }
+}
+
+export function defaultTripName(destination: TripDestination): string {
+  return { beach: 'Beach trip', city: 'City break', cold: 'Winter trip', festive: 'Wedding trip' }[destination]
+}
+
+export function toSavedTrip(plan: TripPlan, name: string, startDate: string): Omit<SavedTrip, 'id' | 'createdAt'> {
+  const { request } = plan
+  return {
+    name: name.trim().slice(0, MAX_TRIP_NAME) || defaultTripName(request.destination),
+    startDate,
+    days: request.days,
+    destination: request.destination,
+    weather: request.weather,
+    extras: request.extras,
+    notes: request.notes,
+    looks: plan.looks.map((look) => ({
+      label: look.label,
+      note: look.note,
+      day: look.day,
+      occasion: look.occasion,
+      itemIds: look.outfit ? look.outfit.items.map(({ item }) => item.id) : [],
+    })),
+    packItemIds: plan.packList.map((item) => item.id),
+    gaps: plan.gaps,
+    reminders: plan.reminders,
+  }
+}
+
+/** Pieces for saved ids, in order, skipping any no longer in the Kloset. */
+export function piecesFor(ids: string[], wardrobe: ClothingItem[]): ClothingItem[] {
+  const byId = new Map(wardrobe.map((item) => [item.id, item]))
+  return ids.map((id) => byId.get(id)).filter((item): item is ClothingItem => item !== undefined)
 }

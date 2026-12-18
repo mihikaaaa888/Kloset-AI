@@ -926,7 +926,10 @@ function isDressySkirt(piece: ClothingItem) {
 //   shoes: "Christmas"). Neutrals and denim don't count, and a bag or jewellery
 //   can still add one accent.
 const RED_FAMILY = /^(red|coral|burgundy|maroon|wine|oxblood|rust|terracotta)$/i
-const isRed = (piece: ClothingItem) => piece.colour.slice(0, 2).some((c) => RED_FAMILY.test(c.trim()))
+// The name counts too: "Maroon Sambas" tagged Plum or Brown, or "Red & Navy"
+// tagged Navy first, are still reds.
+const RED_WORDS = /\b(red|maroon|burgundy|wine|oxblood|crimson|cherry|scarlet|brick|cranberry)\b/i
+const isRed = (piece: ClothingItem) => piece.colour.slice(0, 2).some((c) => RED_FAMILY.test(c.trim())) || RED_WORDS.test(piece.name)
 const mainColourIs = (pattern: RegExp) => (piece: ClothingItem) => piece.category !== 'accessories' && pattern.test((piece.colour[0] ?? '').trim())
 const isBrown = mainColourIs(/^(brown|chocolate)$/i)
 const isGrey = mainColourIs(/^(grey|gray|charcoal)$/i)
@@ -935,6 +938,10 @@ const NEUTRAL_MAIN = /^(black|white|off white|ivory|navy|charcoal|grey|gray|crea
 function accentColour(piece: ClothingItem): string | null {
   if (piece.category === 'accessories') return null
   const main = (piece.colour[0] ?? '').trim().toLowerCase()
+  if (/denim|jeans/.test(`${piece.name} ${piece.subcategory ?? ''} ${piece.material ?? ''}`.toLowerCase())) return null
+  // A colour in the name beats a neutral tag ("Red & Navy Sweater" tagged Navy).
+  const named = coloursFromName(piece.name).map((c) => c.toLowerCase()).find((c) => !NEUTRAL_MAIN.test(c))
+  if (named && (!main || NEUTRAL_MAIN.test(main))) return named
   if (!main || NEUTRAL_MAIN.test(main)) return null
   if (/denim|jeans/.test(`${piece.name} ${piece.subcategory ?? ''} ${piece.material ?? ''}`.toLowerCase())) return null
   return main

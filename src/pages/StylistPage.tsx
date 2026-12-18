@@ -55,11 +55,11 @@ type PageState = 'mode-select' | 'item-pick' | 'form' | 'loading' | 'result'
 const MODE_PARAM: Record<StylistMode, string | null> = { chat: null, wardrobe: 'outfit', item: 'piece', trip: 'trip' }
 const modeFromParam = (param: string | null): StylistMode => param === 'outfit' ? 'wardrobe' : param === 'piece' ? 'item' : param === 'trip' ? 'trip' : 'chat'
 
-const SECTIONS: { id: StylistMode; label: string; short?: string; hint: string }[] = [
+const SECTIONS: { id: StylistMode; label: string; short?: string; hint?: string }[] = [
   { id: 'chat', label: 'Ask Kaia', hint: 'Your personal stylist' },
-  { id: 'wardrobe', label: 'What to wear', hint: 'An outfit from your Kloset' },
-  { id: 'item', label: 'Style a piece', hint: 'Build a look around one item' },
-  { id: 'trip', label: 'Pack for a trip', short: 'Trip', hint: 'A capsule for every day away' },
+  { id: 'wardrobe', label: 'What to wear' },
+  { id: 'item', label: 'Style a piece' },
+  { id: 'trip', label: 'Pack for a trip', short: 'Trip' },
 ]
 
 export function StylistPage() {
@@ -520,7 +520,6 @@ function SectionNav({ mode, onSelect }: { mode: StylistMode; onSelect: (m: Styli
             <Icon size={17} strokeWidth={1.5} className="flex-shrink-0" />
             <span className="min-w-0">
               <span className={clsx('block text-sm leading-tight', on && 'font-medium')}>{section.label}</span>
-              <span className="block truncate text-xs text-text-muted">{section.hint}</span>
             </span>
           </button>
         )

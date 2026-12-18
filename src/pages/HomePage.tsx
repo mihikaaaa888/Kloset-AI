@@ -8,6 +8,7 @@ import type { ClothingItem } from '@/types'
 import { generateOutfit } from '@/lib/stylist'
 import { getLocalWeather, type LocalWeather } from '@/lib/weather'
 import { WeatherCard } from '@/components/home/WeatherCard'
+import { TripTodayCard } from '@/components/home/TripTodayCard'
 import { useRecommendationStore } from '@/store/recommendationStore'
 import { outfitRatingEvents, traitsFromWardrobe } from '@/lib/recommendationFeedback'
 import { MisfitPicker } from '@/components/stylist/MisfitPicker'
@@ -42,6 +43,8 @@ export function HomePage() {
             <ArrowRight size={16} className="shrink-0 text-text-muted" />
           </button>
         )}
+
+        <TripTodayCard userId={profile?.id ?? 'guest'} items={items} />
 
         <DailyOutfitCard
           items={items}
@@ -179,7 +182,7 @@ function DailyOutfitCard({ items, profile, onAskStylist }: {
     const wardrobeKey = stableHash(wardrobeSignature).toString(36)
     // Bump the cache version when recommendation rules change so today's rack
     // is recalculated instead of preserving the older repetitive selection.
-    const cacheKey = `kloset:daily-outfit:v6:${profile?.id ?? profile?.name ?? 'guest'}:${dayKey}:${wardrobeKey}:${rankingFeedbackKey}`
+    const cacheKey = `kloset:daily-outfit:v7:${profile?.id ?? profile?.name ?? 'guest'}:${dayKey}:${wardrobeKey}:${rankingFeedbackKey}`
     try {
       const cached = localStorage.getItem(cacheKey)
       if (cached) {

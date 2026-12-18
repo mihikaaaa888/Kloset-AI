@@ -6,6 +6,7 @@ import { fetchProfile, markAccountActive, upsertProfile } from '@/lib/profileSer
 import { fetchWardrobe, backfillPhotos, updateItem } from '@/lib/wardrobeService'
 import { fetchFeedback } from '@/lib/feedbackService'
 import { useRecommendationStore } from '@/store/recommendationStore'
+import { useTripStore } from '@/store/tripStore'
 import { isPendingDelete } from '@/store/undoStore'
 import { SAMPLE_PHOTOS } from '@/lib/sampleData'
 import type { ClothingItem } from '@/types'
@@ -50,6 +51,8 @@ export function useDataSync() {
       const [remote, items, feedback] = await Promise.all([fetchProfile(userId), fetchWardrobe(userId), fetchFeedback(userId)])
       // Thumbs up / down from other devices; null means the table isn't set up yet.
       if (feedback) useRecommendationStore.getState().mergeRemoteFeedback(userId, feedback)
+      // Saved trips (Pack for a trip), for Home's "Day 2 of your trip".
+      void useTripStore.getState().loadTrips(userId)
       const local = useUserStore.getState().profile
 
       if (remote?.onboardingComplete) {
