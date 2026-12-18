@@ -33,8 +33,13 @@ export type Mood =
   | 'understated'
   | 'romantic'
 
+/** Where a trip look is worn (src/lib/tripPlanner.ts): steers pieces to suit the place. */
+export type TripSetting = 'beach' | 'city' | 'cold' | 'festive' | 'active'
+
 export interface StyleRequest {
   occasion: Occasion
+  /** Set by the trip planner; What to wear leaves it out. */
+  setting?: TripSetting
   customOccasion?: string
   weather: WeatherCondition
   mood: Mood
@@ -275,6 +280,38 @@ export async function generateOutfit(
   if (pinnedItem) pinnedItem = withNamedCategory(pinnedItem)
   // Simulate network latency for a realistic feel
   await new Promise((r) => setTimeout(r, 900 + Math.random() * 500))
+  return buildOutfit(request, wardrobe, profile, attempt, pinnedItem, feedback, avoidItemIds, savedOutfits, true)
+}
+
+/**
+ * generateOutfit without the pause, for building many looks at once (the trip
+ * planner). `remember` off keeps those looks out of the shown-recently history,
+ * so planning a trip doesn't change tomorrow's outfit of the day.
+ */
+export async function buildOutfitNow(
+  request: StyleRequest,
+  wardrobe: ClothingItem[],
+  profile: UserProfile | null,
+  attempt = 0,
+  feedback: RecommendationFeedback[] = [],
+  avoidItemIds: string[] = [],
+): Promise<StylistEngineResult> {
+  request = asCasualNotWeekend(request)
+  wardrobe = wardrobe.map((item) => withNamedCategory(weekendAsCasual(item)))
+  return buildOutfit(request, wardrobe, profile, attempt, undefined, feedback, avoidItemIds, [], false)
+}
+
+async function buildOutfit(
+  request: StyleRequest,
+  wardrobe: ClothingItem[],
+  profile: UserProfile | null,
+  attempt: number,
+  pinnedItem: ClothingItem | undefined,
+  feedback: RecommendationFeedback[],
+  avoidItemIds: string[],
+  savedOutfits: Outfit[],
+  remember: boolean,
+): Promise<StylistEngineResult> {
 
   // ── Future API integration point ──────────────────────────────────────────
   // const AI_API_KEY = import.meta.env.VITE_STYLIST_API_KEY
@@ -301,7 +338,7 @@ export async function generateOutfit(
     const signature = outfitCombinationType(pieces)
     const repeat = recentOutfits.includes(outfitSignature(pieces))
     if (!dislikedTypes.has(signature) && (!repeat || retry === 5)) {
-      rememberShown(pieces)
+      if (remember) rememberShown(pieces)
       return result
     }
   }
@@ -514,9 +551,11 @@ function tooDressyFor(item: ClothingItem): number {
   return penalty
 }
 
-// Travel wants pieces you can sit, walk and carry things in for hours:
-// flat comfortable shoes, easy trousers or jeans, a roomy bag, layers. Heels,
-// minis, bodycon, satin and clutches step back. Softer for someone whose
+// A travel day (a flight, train or road trip) wants pieces you can sit, walk
+// and carry things in for hours: flat comfortable shoes (slip-ons are easiest
+// through security), easy trousers or jeans, a roomy bag, and a layer for the
+// air-conditioning. Heels, minis, bodycon, satin, white bottoms and clutches
+// step back; linen a little (it creases sitting down). Softer for someone whose
 // style is dressier (romantic, classic, business), who may want to travel polished.
 const TRAVEL_EASY = /sneaker|trainer|samba|gazelle|loafer|ballet|\bflats?\b|boot|slip.?on|jeans|denim|trouser|jogger|track|cargo|wide.?leg|straight|leggings|palazzo|tee|t-?shirt|sweatshirt|hoodie|cardigan|sweater|knit|shirt|polo|tote|backpack|crossbody|cross.?body|shoulder bag|jacket|coat/
 const TRAVEL_FUSSY = /heel|stiletto|pump|platform|wedge|\bmini\b|micro|bodycon|corset|bustier|tube|strapless|bandeau|satin|silk|sequin|velvet|organza|chiffon|lace|clutch|backless|slip dress|white (linen|trousers|pants)/
@@ -526,8 +565,57 @@ function travelScore(item: ClothingItem, profile: UserProfile | null): number {
   let score = 0
   if (TRAVEL_FUSSY.test(words)) score -= dressyStyle ? 4 : 9
   else if (TRAVEL_EASY.test(words)) score += 4
+  if (/\blinen\b/.test(words)) score -= 3
+  if (item.category === 'shoes' && /slip.?on|loafer|ballet|\bflats?\b|mule|slide/.test(words)) score += 2
+  if (/skinny|bodysuit|corset|lace.?up boot/.test(words)) score -= 3
   return score
 }
+
+// Trip looks: what suits the place. Strong enough to beat the everyday
+// favourites (leggings and sneakers at the beach), not the hard rules.
+const BEACH_WEAR = /linen|cotton|shorts|sundress|kaftan|cover.?up|sarong|straw|crochet|cami|tank|sleeveless|halter|slip.?on|espadrille/
+const BEACH_SHOES = /sandal|slide|flip.?flop|espadrille|kolhapuri/
+const NOT_BEACH = /legging|jeans|sweater|jumper|knit|boot|wool|turtleneck|roll.?neck|blazer|tailored|coat|puffer|sweatshirt|hoodie/
+const WALKING_SHOES = /sneaker|trainer|samba|loafer|ballet|\bflats?\b|walking|mary.?jane/
+const WARM_WEAR = /sweater|jumper|knit|turtleneck|roll.?neck|wool|cashmere|thermal|fleece|coat|puffer|parka|padded|cardigan|long.?sleeve|boot/
+const NOT_COLD = /cami|tank|sleeveless|halter|tube|crop|shorts|sandal|slide|flip.?flop|linen|mini|strappy/
+const INDIAN_WEAR = /kurta|kurti|saree|sari|lehenga|anarkali|sharara|salwar|churidar|dupatta|jutti|mojari|ethnic|bandhgani|sherwani/
+const ACTIVE_WEAR = /legging|jogger|track|sweatpant|shorts|tee|t-?shirt|sweatshirt|hoodie|tank|sports?|athletic|gym|running|trek|hiking/
+function settingScore(item: ClothingItem, request: StyleRequest): number {
+  const words = `${item.name} ${item.subcategory ?? ''} ${item.material ?? ''}`.toLowerCase()
+  switch (request.setting) {
+    case 'beach': {
+      let score = 0
+      if (item.category === 'shoes') score += BEACH_SHOES.test(words) ? 10 : /heel|pump|stiletto/.test(words) && request.occasion !== 'date-night' ? -6 : -3
+      else if (/shorts/.test(words)) score += 6
+      else if (NOT_BEACH.test(words)) score -= 10
+      else if (BEACH_WEAR.test(words)) score += 6
+      if (item.category === 'dresses' && !/satin|sequin|velvet|bodycon/.test(words)) score += 3
+      return score
+    }
+    case 'city': {
+      if (item.category === 'shoes' && request.occasion !== 'date-night') return WALKING_SHOES.test(words) ? 6 : /heel|pump|stiletto|platform/.test(words) ? -8 : 0
+      if (item.category === 'accessories') return /crossbody|cross.?body|tote|backpack|shoulder bag/.test(words) ? 4 : /clutch/.test(words) && request.occasion !== 'date-night' ? -4 : 0
+      return 0
+    }
+    case 'cold':
+      if (NOT_COLD.test(words)) return -12
+      return WARM_WEAR.test(words) ? 6 : 0
+    case 'festive':
+      return request.occasion === 'special-event' && INDIAN_WEAR.test(words) ? 14 : 0
+    case 'active': {
+      if (item.category === 'shoes') return /sneaker|trainer|running|hiking|trek|walking/.test(words) ? 12 : -14
+      if (/skirt|satin|silk|sequin|heel|blazer|tailored/.test(words) || item.category === 'dresses') return -10
+      return ACTIVE_WEAR.test(words) ? 6 : 0
+    }
+    default:
+      return 0
+  }
+}
+
+/** A light layer for a travel day on a warm day: something to put on against the air-conditioning. */
+const LIGHT_LAYER = /jacket|overshirt|shacket|shirt jacket|denim jacket|bomber|blazer|kimono|shrug|light cardigan|zip.?up/
+const HEAVY_LAYER = /coat|parka|puffer|padded|quilted|wool|cashmere|fleece|sherpa|teddy|chunky|cable/
 
 function dressinessScore(item: ClothingItem, occasion: Occasion, profile: UserProfile | null): number {
   const words = `${item.name} ${item.subcategory ?? ''} ${item.material ?? ''} ${item.formality ?? ''} ${item.construction ?? ''}`.toLowerCase()
@@ -644,6 +732,7 @@ function scoreItem(
   }
 
   score += scoreIndianWearFit(item, request)
+  if (request.setting) score += settingScore(item, request)
 
   // Colour harmony with already selected items
   for (const selected of alreadySelected) {
@@ -1020,7 +1109,7 @@ const OUTFIT_NAMES: Partial<Record<Occasion, Partial<Record<Mood, string>>>> = {
     romantic: 'Soft Saturday',
   },
   travel: {
-    relaxed: 'Travel Ready',
+    relaxed: 'Travel Day',
     confident: 'Jet Set Style',
     playful: 'Adventure Mode',
     understated: 'Carry-On Chic',
@@ -1087,7 +1176,7 @@ function generateWhyItWorks(
     formal: 'The silhouette communicates elegance. Clean lines and considered choices make the dressing look easy.',
     'date-night': 'The outfit has enough polish to feel special without trying too hard — exactly the right register.',
     weekend: 'Comfort-led but considered. This is the kind of outfit that looks like you just always dress this well.',
-    travel: 'Versatile pieces that transition easily between contexts — the sign of a well-edited wardrobe.',
+    travel: 'Easy to sit in for hours, easy through security, with a layer for the air-conditioning: comfortable without looking like you gave up.',
     gym: 'Function-first without sacrificing intention. The pieces work hard so you can.',
     'special-event': 'The occasion deserves a look that will still feel right in photographs years from now. This is it.',
   }
@@ -1264,6 +1353,15 @@ function mockEngine(
 
   // 3. Outerwear if weather warrants
   const needsOuterwear = ['cold', 'cool', 'rainy'].includes(request.weather)
+  // A travel day on a warm or hot day still gets a light layer if there is
+  // one: planes, trains and buses are air-conditioned.
+  if (!needsOuterwear && request.occasion === 'travel' && pinnedItem?.category !== 'outerwear') {
+    const layers = wardrobe.filter((item) => item.category === 'outerwear'
+      && LIGHT_LAYER.test(`${item.name} ${item.subcategory ?? ''}`.toLowerCase())
+      && !HEAVY_LAYER.test(`${item.name} ${item.subcategory ?? ''} ${item.material ?? ''}`.toLowerCase()))
+    const layer = pickBest(layers.map((item) => ({ ...item, seasons: [] })), 'outerwear', request, profile, selected, attempt, colourConfig, feedback)
+    if (layer) addItem(wardrobe.find((item) => item.id === layer.id) ?? layer, 'outerwear')
+  }
   if (needsOuterwear && pinnedItem?.category !== 'outerwear') {
     const outer = pickBest(wardrobe, 'outerwear', request, profile, selected, attempt, colourConfig, feedback)
     if (outer) {

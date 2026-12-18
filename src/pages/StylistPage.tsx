@@ -1,6 +1,6 @@
 import { useState, useEffect, useRef } from 'react'
 import { useNavigate, useLocation, useSearchParams } from 'react-router-dom'
-import { ArrowLeft, Shirt, Check, Compass, Plus, Sparkles } from 'lucide-react'
+import { ArrowLeft, Shirt, Check, Compass, Plus, Sparkles, Luggage } from 'lucide-react'
 import { HangerIcon } from '@/components/ui/HangerIcon'
 import { clsx } from 'clsx'
 
@@ -10,6 +10,7 @@ import { AddItemModal } from '@/components/wardrobe/AddItemModal'
 import { updateItem as saveItemDetails } from '@/lib/wardrobeService'
 import { useAuth } from '@/contexts/AuthContext'
 import { StylistChat } from '@/components/stylist/StylistChat'
+import { TripPlanner } from '@/components/stylist/TripPlanner'
 import { ChatHistory } from '@/components/stylist/ChatHistory'
 import { Button } from '@/components/ui/Button'
 import { generateOutfit, swapPiece } from '@/lib/stylist'
@@ -25,7 +26,7 @@ import { colourNameToHex, isLightColour } from '@/lib/colourUtils'
 import type { StyleRequest, OutfitSuggestion } from '@/lib/stylist'
 import type { ClothingItem, OutfitItem, Outfit } from '@/types'
 
-type StylistMode = 'wardrobe' | 'item' | 'chat'
+type StylistMode = 'wardrobe' | 'item' | 'trip' | 'chat'
 /** Try another this soon after a look appears (and without a rating) counts as skipping it. */
 const QUICK_SKIP_MS = 4000
 
@@ -43,7 +44,7 @@ const MORE_LOOKS_WITH: Record<StyleRequest['occasion'], { pieces: string; search
 }
 const OCCASION_WORD: Record<StyleRequest['occasion'], string> = {
   formal: 'formal', work: 'work', 'date-night': 'date-night', 'special-event': 'special-event',
-  casual: 'casual', weekend: 'weekend', travel: 'travel', gym: 'gym',
+  casual: 'casual', weekend: 'casual', travel: 'travel-day', gym: 'gym',
 }
 // A look's main pieces: the bag or jewellery changing alone doesn't make a new look.
 const lookKey = (look: OutfitSuggestion) => look.items.filter(({ role }) => role !== 'accessory').map(({ item }) => item.id).sort().join('|')
@@ -51,13 +52,14 @@ type PageState = 'mode-select' | 'item-pick' | 'form' | 'loading' | 'result'
 
 // Each section has its own address, so Back moves between them and other pages can link
 // straight in: /stylist is Kaia, ?mode=outfit is What to wear, ?mode=piece is Style a piece.
-const MODE_PARAM: Record<StylistMode, string | null> = { chat: null, wardrobe: 'outfit', item: 'piece' }
-const modeFromParam = (param: string | null): StylistMode => param === 'outfit' ? 'wardrobe' : param === 'piece' ? 'item' : 'chat'
+const MODE_PARAM: Record<StylistMode, string | null> = { chat: null, wardrobe: 'outfit', item: 'piece', trip: 'trip' }
+const modeFromParam = (param: string | null): StylistMode => param === 'outfit' ? 'wardrobe' : param === 'piece' ? 'item' : param === 'trip' ? 'trip' : 'chat'
 
-const SECTIONS: { id: StylistMode; label: string; hint: string }[] = [
+const SECTIONS: { id: StylistMode; label: string; short?: string; hint: string }[] = [
   { id: 'chat', label: 'Ask Kaia', hint: 'Your personal stylist' },
   { id: 'wardrobe', label: 'What to wear', hint: 'An outfit from your Kloset' },
   { id: 'item', label: 'Style a piece', hint: 'Build a look around one item' },
+  { id: 'trip', label: 'Pack for a trip', short: 'Trip', hint: 'A capsule for every day away' },
 ]
 
 export function StylistPage() {
@@ -365,8 +367,15 @@ export function StylistPage() {
             </div>
           )}
 
+          {/* ── Pack for a trip ── */}
+          {mode === 'trip' && (
+            isEmpty
+              ? <EmptyWardrobeState onGoToWardrobe={() => navigate('/wardrobe')} onBrowse={() => navigate('/discover')} />
+              : <TripPlanner items={items} profile={profile} feedback={feedback} />
+          )}
+
           {/* ── What to wear / Style a piece ── */}
-          {mode !== 'chat' && (
+          {mode !== 'chat' && mode !== 'trip' && (
             <>
               {pageState === 'result' ? (
                 <button
@@ -496,7 +505,7 @@ function SectionNav({ mode, onSelect }: { mode: StylistMode; onSelect: (m: Styli
       </button>
       {rest.map((section) => {
         const on = mode === section.id
-        const Icon = section.id === 'wardrobe' ? Sparkles : Shirt
+        const Icon = section.id === 'wardrobe' ? Sparkles : section.id === 'trip' ? Luggage : Shirt
         return (
           <button
             key={section.id}
@@ -523,7 +532,7 @@ function SectionNav({ mode, onSelect }: { mode: StylistMode; onSelect: (m: Styli
 // Phone and tablet: one segmented row, Kaia first and filled when she's open.
 function SectionTabs({ mode, onSelect }: { mode: StylistMode; onSelect: (m: StylistMode) => void }) {
   return (
-    <nav aria-label="Stylist sections" className="mb-6 grid grid-cols-3 gap-1 rounded-full bg-text-primary/[0.05] p-1 lg:hidden">
+    <nav aria-label="Stylist sections" className="mb-6 grid grid-cols-4 gap-1 rounded-full bg-text-primary/[0.05] p-1 lg:hidden">
       {SECTIONS.map((section) => {
         const on = mode === section.id
         const isKaia = section.id === 'chat'
@@ -541,7 +550,7 @@ function SectionTabs({ mode, onSelect }: { mode: StylistMode; onSelect: (m: Styl
             )}
           >
             {isKaia && <HangerIcon size={14} />}
-            {section.label}
+            {section.short ?? section.label}
           </button>
         )
       })}

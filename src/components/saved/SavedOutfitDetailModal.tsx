@@ -28,7 +28,7 @@ interface SavedOutfitDetailModalProps {
 
 const OCCASION_LABEL: Record<string, string> = {
   work: 'Work', casual: 'Casual', 'date-night': 'Date Night', formal: 'Formal',
-  weekend: 'Weekend', travel: 'Travel', 'special-event': 'Special Event', gym: 'Gym',
+  weekend: 'Casual', travel: 'Travel day', 'special-event': 'Special Event', gym: 'Gym',
 }
 const WEATHER_LABEL: Record<string, string> = {
   hot: 'Hot', warm: 'Warm', cool: 'Cool', cold: 'Cold', rainy: 'Rainy',

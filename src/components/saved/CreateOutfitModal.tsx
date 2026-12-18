@@ -18,7 +18,7 @@ const OCCASIONS: { value: Occasion; label: string }[] = [
   { value: 'work', label: 'Work' },
   { value: 'date-night', label: 'Date night' },
   { value: 'formal', label: 'Formal' },
-  { value: 'travel', label: 'Travel' },
+  { value: 'travel', label: 'Travel day' },
   { value: 'special-event', label: 'Special event' },
   { value: 'gym', label: 'Gym' },
 ]
