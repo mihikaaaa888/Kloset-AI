@@ -138,6 +138,8 @@ export interface DetectedOutfitPiece {
   name: string
   category: string
   box: [number, number, number, number]
+  /** Held up or shown by hand rather than worn. */
+  held: boolean
 }
 
 // Maps a 0–1000 box on the padded square back to 0–1000 per axis of the photo.
@@ -201,7 +203,7 @@ export async function detectOutfitPieces(original: Blob, onWait?: TaggingWaitHan
     const box = mapBox(raw as [number, number, number, number])
     // Boxes that fall in the padding map to a zero-size area; drop those.
     if (box[2] - box[0] < 10 || box[3] - box[1] < 10) return []
-    return [{ name: candidate.name.slice(0, 100), category: candidate.category, box }]
+    return [{ name: candidate.name.slice(0, 100), category: candidate.category, box, held: candidate.held === true }]
   }).slice(0, 8)
 }
 

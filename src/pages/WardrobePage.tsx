@@ -22,6 +22,8 @@ import { deleteWithUndo, notify } from '@/store/undoStore'
 import { useSampleKloset } from '@/hooks/useSampleKloset'
 import { useRetagPieces } from '@/hooks/useRetagPieces'
 import { ReviewPieces } from '@/components/wardrobe/ReviewPieces'
+import { RecolourPieces } from '@/components/wardrobe/RecolourPieces'
+import { loadRecolourReviewed, recolourCandidate, type RecolourCandidate } from '@/lib/recolour'
 import { useAuth } from '@/contexts/AuthContext'
 import { insertItem, updateItem as dbUpdateItem, deleteItem as dbDeleteItem } from '@/lib/wardrobeService'
 import type { ClothingItem, ClothingCategory } from '@/types'
@@ -361,6 +363,7 @@ export function WardrobePage() {
         {view === 'outfits' ? <MyOutfits /> : <>
 
         <RetagBanner retag={retag} />
+        <RecolourBanner />
 
         {!isMainCollection && <div className="mb-3 flex justify-end">
           <button onClick={openMainPicker} className="inline-flex items-center gap-2 border border-text-primary/25 px-3 py-2 text-2xs font-medium uppercase tracking-widest text-text-primary transition-colors hover:border-text-primary/50">
@@ -721,6 +724,34 @@ function AddItemCard({ onClick }: { onClick: () => void }) {
         </span>
       </div>
     </button>
+  )
+}
+
+// Pieces whose colour tag may be a near colour from before Kloset knew true
+// brights (see src/lib/recolour.ts): one list to check, offered once per piece.
+function RecolourBanner() {
+  const items = useWardrobeStore((state) => state.items)
+  const [reviewed, setReviewed] = useState(loadRecolourReviewed)
+  const [checking, setChecking] = useState<RecolourCandidate[] | null>(null)
+  const candidates = useMemo(() => items
+    .filter((item) => !reviewed.has(item.id))
+    .map(recolourCandidate)
+    .filter((candidate): candidate is RecolourCandidate => candidate !== null), [items, reviewed])
+  if (!candidates.length && !checking) return null
+  return (
+    <>
+      {candidates.length > 0 && !checking && (
+        <div className="mb-4 flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-text-primary/10 bg-surface px-4 py-3">
+          <p className="text-sm text-text-muted">
+            Kloset knows more colours now. Check {candidates.length} {candidates.length === 1 ? 'piece' : 'pieces'} so outfits avoid colour clashes.
+          </p>
+          <button type="button" onClick={() => setChecking(candidates)} className="rounded-full bg-text-primary px-4 py-2 text-xs font-medium uppercase tracking-widest text-warm-cream hover:bg-text-primary/90">
+            Check colours
+          </button>
+        </div>
+      )}
+      {checking && <RecolourPieces candidates={checking} onClose={() => { setChecking(null); setReviewed(loadRecolourReviewed()) }} />}
+    </>
   )
 }
 

@@ -20,6 +20,21 @@ test('cleanDetectedPieces fixes a category the name contradicts', () => {
   assert.deepEqual(pieces.map((p) => p.category), ['tops', 'bottoms'])
 })
 
+test('cleanDetectedPieces keeps only held pieces when something is held up', () => {
+  const pieces = cleanDetectedPieces({ pieces: [
+    { name: 'Grey printed t-shirt', category: 'tops', held: false, box: [0, 200, 400, 700] },
+    { name: 'Navy cami top', category: 'tops', held: true, box: [450, 150, 900, 800] },
+    { name: 'Plaid pyjama pants', category: 'bottoms', held: false, box: [0, 700, 400, 1000] },
+  ] })
+  assert.deepEqual(pieces.map((p) => p.name), ['Navy cami top'])
+  assert.equal(pieces[0].held, true)
+})
+
+test('cleanDetectedPieces treats a missing held flag as worn', () => {
+  const pieces = cleanDetectedPieces({ pieces: [{ name: 'Blue jeans', category: 'bottoms', box: [0, 0, 500, 900] }] })
+  assert.equal(pieces[0].held, false)
+})
+
 test('cleanDetectedPieces keeps tops/outerwear ambiguity as sent', () => {
   const [piece] = cleanDetectedPieces({ pieces: [{ name: 'Grey sweater', category: 'outerwear', box: [0, 0, 500, 500] }] })
   assert.equal(piece.category, 'outerwear')

@@ -8,6 +8,7 @@
     "dev:all": "concurrently -n \"vite,api\" -c \"cyan,yellow\" \"vite\" \"node server/index.mjs\"",
     "server": "node server/index.mjs",
     "eval:vision": "node scripts/eval.mjs",
+    "eval:outfits": "node scripts/outfit-ratings.mjs",
     "build": "tsc && vite build",
     "mobile:sync": "npm run build && cap sync",
     "mobile:ios": "npm run build && cap sync ios && cap open ios",

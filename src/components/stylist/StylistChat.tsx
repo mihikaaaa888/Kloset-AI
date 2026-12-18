@@ -26,7 +26,7 @@ const SUGGESTED_PROMPTS = [
   'What should I wear today?',
 ]
 
-const DAILY_OCCASIONS = ['Work', 'Casual', 'Date night', 'Formal', 'Weekend', 'Travel', 'Gym', 'Special event']
+const DAILY_OCCASIONS = ['Work', 'Casual', 'Date night', 'Formal', 'Travel', 'Gym', 'Special event']
 
 type FollowUp = { question: string; options: string[] }
 function followUpForRequest(text: string): FollowUp | null {
