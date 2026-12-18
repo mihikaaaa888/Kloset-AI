@@ -92,6 +92,61 @@
           "pattern": "solid"
         }
       ]
+    },
+    {
+      "id": "r003",
+      "rating": "good",
+      "occasion": "casual",
+      "weather": "warm",
+      "gender": "feminine",
+      "reasons": [
+        "fitted top balanced by baggy jeans",
+        "dark colour against light denim"
+      ],
+      "items": [
+        {
+          "category": "tops",
+          "subcategory": "sleeveless knit top",
+          "name": "black ribbed sleeveless mock-neck knit top",
+          "colour": [
+            "black"
+          ],
+          "material": "rib knit",
+          "fit": "fitted",
+          "pattern": "solid",
+          "neckline_closure": "mock neck"
+        },
+        {
+          "category": "bottoms",
+          "subcategory": "wide-leg jeans",
+          "name": "light-wash baggy wide-leg jeans",
+          "colour": [
+            "light blue"
+          ],
+          "material": "denim",
+          "fit": "baggy, wide-leg",
+          "pattern": "solid"
+        },
+        {
+          "category": "shoes",
+          "subcategory": "ballet flats",
+          "name": "silver metallic ballet flats",
+          "colour": [
+            "silver"
+          ],
+          "pattern": "solid"
+        },
+        {
+          "category": "accessories",
+          "subcategory": "tote bag",
+          "name": "grey felt tote with navy stripe",
+          "colour": [
+            "grey",
+            "navy"
+          ],
+          "pattern": "solid"
+        }
+      ]
     }
   ]
 }
