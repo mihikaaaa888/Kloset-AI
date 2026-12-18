@@ -30,6 +30,7 @@ No photos go in this file, only a written description of each piece. This reposi
 | `weather` | `hot`, `warm`, `cool`, `cold`, `rainy` (default `warm`) |
 | `gender` | optional: `feminine`, `masculine`, `androgynous` |
 | `reasons` | short tags for why: these show up next to the outfits the rules get wrong |
+| `source` | optional: where the outfit came from, e.g. `kloset-suggestion` for a look Kloset suggested |
 | `items[].category` | `tops`, `bottoms`, `dresses`, `outerwear`, `shoes`, `accessories` |
 | `items[].colour` | main colour first |
 | `items[].pattern` | `solid` (default), `striped`, `checked`, `floral`, `abstract`, `animal-print`, `geometric`, `other` |

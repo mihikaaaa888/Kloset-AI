@@ -147,6 +147,117 @@
           "pattern": "solid"
         }
       ]
+    },
+    {
+      "id": "k001",
+      "source": "kloset-suggestion",
+      "rating": "ok",
+      "occasion": "formal",
+      "weather": "cool",
+      "gender": "feminine",
+      "reasons": [
+        "safe, not dressy enough for meetings"
+      ],
+      "notes": "Kloset's 'Modern Formal' suggestion. Fine for a regular office day; not for meetings.",
+      "items": [
+        {
+          "category": "tops",
+          "subcategory": "turtleneck sweater",
+          "name": "cream turtleneck sweater",
+          "colour": [
+            "cream"
+          ],
+          "material": "knit",
+          "fit": "relaxed",
+          "pattern": "solid",
+          "neckline_closure": "turtleneck"
+        },
+        {
+          "category": "bottoms",
+          "subcategory": "flare pants",
+          "name": "black flare pants",
+          "colour": [
+            "black"
+          ],
+          "fit": "fitted, flared",
+          "pattern": "solid"
+        },
+        {
+          "category": "shoes",
+          "subcategory": "mary jane flats",
+          "name": "silver double-strap flats",
+          "colour": [
+            "silver"
+          ],
+          "pattern": "solid"
+        },
+        {
+          "category": "accessories",
+          "subcategory": "shoulder bag",
+          "name": "grey canvas bag with black trim and chain strap",
+          "colour": [
+            "grey",
+            "black"
+          ],
+          "pattern": "solid"
+        }
+      ]
+    },
+    {
+      "id": "k001w",
+      "source": "kloset-suggestion",
+      "rating": "good",
+      "occasion": "work",
+      "weather": "cool",
+      "gender": "feminine",
+      "reasons": [
+        "turtleneck with fitted pants",
+        "plays it safe for a regular office day"
+      ],
+      "notes": "Same look as k001, rated for an everyday office day.",
+      "items": [
+        {
+          "category": "tops",
+          "subcategory": "turtleneck sweater",
+          "name": "cream turtleneck sweater",
+          "colour": [
+            "cream"
+          ],
+          "material": "knit",
+          "fit": "relaxed",
+          "pattern": "solid",
+          "neckline_closure": "turtleneck"
+        },
+        {
+          "category": "bottoms",
+          "subcategory": "flare pants",
+          "name": "black flare pants",
+          "colour": [
+            "black"
+          ],
+          "fit": "fitted, flared",
+          "pattern": "solid"
+        },
+        {
+          "category": "shoes",
+          "subcategory": "mary jane flats",
+          "name": "silver double-strap flats",
+          "colour": [
+            "silver"
+          ],
+          "pattern": "solid"
+        },
+        {
+          "category": "accessories",
+          "subcategory": "shoulder bag",
+          "name": "grey canvas bag with black trim and chain strap",
+          "colour": [
+            "grey",
+            "black"
+          ],
+          "pattern": "solid"
+        }
+      ]
     }
   ]
 }
