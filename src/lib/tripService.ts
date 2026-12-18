@@ -55,6 +55,17 @@ export async function insertTrip(userId: string, trip: Omit<SavedTrip, 'id' | 'c
   return fromRow(data as TripRow)
 }
 
+export async function updateTrip(userId: string, trip: SavedTrip): Promise<boolean> {
+  const { id, name, startDate, days, createdAt: _createdAt, ...plan } = trip
+  const { error } = await supabase
+    .from('trips')
+    .update({ name, start_date: startDate, days, plan })
+    .eq('user_id', userId)
+    .eq('id', id)
+  if (error) console.warn('[trips] could not update trip:', error.message)
+  return !error
+}
+
 export async function deleteTrip(userId: string, id: string): Promise<boolean> {
   const { error } = await supabase.from('trips').delete().eq('user_id', userId).eq('id', id)
   if (error) console.warn('[trips] could not delete trip:', error.message)

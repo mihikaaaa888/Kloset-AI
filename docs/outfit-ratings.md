@@ -27,6 +27,7 @@ No photos go in this file, only a written description of each piece. This reposi
 |-------|--------|
 | `rating` | `good`, `ok`, `bad` |
 | `occasion` | `work`, `casual`, `formal`, `date-night`, `weekend`, `travel`, `gym`, `special-event` |
+| `setting` | optional, for trip looks: `beach`, `city`, `cold`, `festive` or `active` |
 | `weather` | `hot`, `warm`, `cool`, `cold`, `rainy` (default `warm`) |
 | `gender` | optional: `feminine`, `masculine`, `androgynous` |
 | `reasons` | short tags for why: these show up next to the outfits the rules get wrong |
