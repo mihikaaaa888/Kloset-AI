@@ -28,6 +28,25 @@ import type { ClothingItem, OutfitItem, Outfit } from '@/types'
 type StylistMode = 'wardrobe' | 'item' | 'chat'
 /** Try another this soon after a look appears (and without a rating) counts as skipping it. */
 const QUICK_SKIP_MS = 4000
+
+// When Try another can only repeat a look, the wardrobe has run out of looks
+// for the occasion: say so, and name what would open up more (searched in Shop).
+const MORE_LOOKS_WITH: Record<StyleRequest['occasion'], { pieces: string; search: string }> = {
+  formal: { pieces: 'A blazer, tailored trousers or heels', search: 'blazer' },
+  work: { pieces: 'Tailored trousers, a crisp shirt or a blazer', search: 'tailored trousers' },
+  'date-night': { pieces: 'A dress, a skirt or heels', search: 'midi dress' },
+  'special-event': { pieces: 'A dress, heels or a statement piece', search: 'party dress' },
+  casual: { pieces: 'A few easy basics like jeans, tees or sneakers', search: 'basic tee' },
+  weekend: { pieces: 'A few easy basics like jeans, tees or sneakers', search: 'basic tee' },
+  travel: { pieces: 'Comfortable layers, easy trousers or flat shoes', search: 'travel trousers' },
+  gym: { pieces: 'Some activewear', search: 'activewear' },
+}
+const OCCASION_WORD: Record<StyleRequest['occasion'], string> = {
+  formal: 'formal', work: 'work', 'date-night': 'date-night', 'special-event': 'special-event',
+  casual: 'casual', weekend: 'weekend', travel: 'travel', gym: 'gym',
+}
+// A look's main pieces: the bag or jewellery changing alone doesn't make a new look.
+const lookKey = (look: OutfitSuggestion) => look.items.filter(({ role }) => role !== 'accessory').map(({ item }) => item.id).sort().join('|')
 type PageState = 'mode-select' | 'item-pick' | 'form' | 'loading' | 'result'
 
 // Each section has its own address, so Back moves between them and other pages can link
@@ -117,6 +136,12 @@ export function StylistPage() {
     try {
       const result = await generateOutfit(request, items, profile, currentAttempt, pinnedItem ?? undefined, feedback, avoidItemIds, savedOutfits)
       if (result.suggestion) {
+        const key = lookKey(result.suggestion)
+        if (seenLooks.current.has(key)) {
+          console.log('[stylist] out of new looks', { occasion: request.occasion, looksShown: seenLooks.current.size })
+          setOutOfLooks(true)
+        }
+        seenLooks.current.add(key)
         setSuggestion(result.suggestion)
         recentLooks.current = [...recentLooks.current, result.suggestion.items.map(({ item }) => item.id)].slice(-LOOKS_TO_REST)
         setTriedBySpot({})
@@ -138,9 +163,14 @@ export function StylistPage() {
   // through the whole Kloset instead of bouncing back to a couple of liked pieces.
   const recentLooks = useRef<string[][]>([])
   const LOOKS_TO_REST = 5
+  // Every look shown for this request, and whether Try another has started repeating them.
+  const seenLooks = useRef(new Set<string>())
+  const [outOfLooks, setOutOfLooks] = useState(false)
 
   const handleFormSubmit = (request: StyleRequest) => {
     recentLooks.current = []
+    seenLooks.current = new Set()
+    setOutOfLooks(false)
     setCurrentRequest(request)
     // Give each fresh outfit request its own deterministic rotation seed;
     // Try Another increments from it without resetting to the same first picks.
@@ -217,6 +247,8 @@ export function StylistPage() {
   const handleChangeWeather = (weather: StyleRequest['weather']) => {
     if (!currentRequest) return
     const request = { ...currentRequest, weather }
+    seenLooks.current = new Set()
+    setOutOfLooks(false)
     console.log('[stylist] weather changed', { from: currentRequest.weather, to: weather })
     setCurrentRequest(request)
     const next = attempt + 1
@@ -407,6 +439,11 @@ export function StylistPage() {
                     wardrobe={items}
                     onSwap={handleSwap}
                     onWear={handleWear}
+                    outOfLooks={outOfLooks && currentRequest ? {
+                      text: `That's every ${OCCASION_WORD[currentRequest.occasion]} look your Kloset can make right now (${seenLooks.current.size === 1 ? 'just this one' : `${seenLooks.current.size} looks`}). ${MORE_LOOKS_WITH[currentRequest.occasion].pieces} would open up more.`,
+                      shopLabel: `Shop ${MORE_LOOKS_WITH[currentRequest.occasion].search}`,
+                      onShop: () => navigate('/discover', { state: { search: MORE_LOOKS_WITH[currentRequest.occasion].search } }),
+                    } : null}
                     onRemove={handleRemovePiece}
                     onEdit={setEditingItem}
                     onChangeWeather={handleChangeWeather}

@@ -43,6 +43,8 @@ interface OutfitResultProps {
   swapNote?: string | null
   /** They're wearing this look today. */
   onWear?: () => void
+  /** Try another has run out of new looks for this occasion: what would add more. */
+  outOfLooks?: { text: string; shopLabel: string; onShop: () => void } | null
 }
 
 const ROLE_LABEL: Record<OutfitItemResult['role'], string> = {
@@ -66,6 +68,7 @@ export function OutfitResult({
   swappingId = null,
   swapNote = null,
   onWear,
+  outOfLooks = null,
 }: OutfitResultProps) {
   const { name, items, stylingTips } = suggestion
   const [openId, setOpenId] = useState<string | null>(null)
@@ -158,6 +161,12 @@ export function OutfitResult({
           ))}
         </div>
         {swapNote && <p className="-mt-2 text-xs text-text-muted">{swapNote}</p>}
+        {outOfLooks && (
+          <div role="status" className="max-w-xl rounded-3xl bg-butter-yellow/60 px-5 py-3.5 text-sm text-text-primary">
+            <p>{outOfLooks.text}</p>
+            <button type="button" onClick={outOfLooks.onShop} className="mt-1.5 text-xs font-medium underline underline-offset-4 hover:text-dark-purple">{outOfLooks.shopLabel}</button>
+          </div>
+        )}
 
         <ItemDetailModal
           item={opened?.item ?? null}
