@@ -36,6 +36,62 @@
           "pattern": "solid"
         }
       ]
+    },
+    {
+      "id": "r002",
+      "rating": "good",
+      "occasion": "casual",
+      "weather": "cool",
+      "gender": "feminine",
+      "reasons": [
+        "baggy top balanced by a fitted bottom",
+        "navy repeated across top and skirt",
+        "one pop of colour from the bag"
+      ],
+      "items": [
+        {
+          "category": "tops",
+          "subcategory": "sweater",
+          "name": "navy and white wide-stripe oversized sweater",
+          "colour": [
+            "navy",
+            "white"
+          ],
+          "material": "knit",
+          "fit": "oversized",
+          "pattern": "striped"
+        },
+        {
+          "category": "bottoms",
+          "subcategory": "mini skirt",
+          "name": "dark indigo denim mini skirt",
+          "colour": [
+            "navy"
+          ],
+          "material": "denim",
+          "fit": "fitted",
+          "pattern": "solid"
+        },
+        {
+          "category": "shoes",
+          "subcategory": "high-top sneakers",
+          "name": "white high-top sneakers with pink accents",
+          "colour": [
+            "white",
+            "pink"
+          ],
+          "pattern": "solid"
+        },
+        {
+          "category": "accessories",
+          "subcategory": "shoulder bag",
+          "name": "red shoulder bag",
+          "colour": [
+            "red"
+          ],
+          "pattern": "solid"
+        }
+      ]
     }
   ]
 }
