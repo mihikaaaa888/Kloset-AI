@@ -119,6 +119,14 @@ function isCardiganTop(item: ClothingItem) {
   return CARDIGAN_AS_TOP.test(`${item.name} ${item.subcategory ?? ''}`.toLowerCase())
 }
 
+function weekendAsCasual(item: ClothingItem): ClothingItem {
+  if (!item.occasions.includes('weekend')) return item
+  return { ...item, occasions: [...new Set(item.occasions.map((occasion) => occasion === 'weekend' ? 'casual' as const : occasion))] }
+}
+function asCasualNotWeekend(request: StyleRequest): StyleRequest {
+  return request.occasion === 'weekend' ? { ...request, occasion: 'casual' } : request
+}
+
 function withNamedCategory(item: ClothingItem): ClothingItem {
   if (isCardiganTop(item) && item.category !== 'tops') item = { ...item, category: 'tops' }
   if (!item.colour.length) {
@@ -249,7 +257,10 @@ export async function generateOutfit(
   /** The person's saved outfits, to draw on (see prepareSavedOutfits). */
   savedOutfits: Outfit[] = [],
 ): Promise<StylistEngineResult> {
-  wardrobe = wardrobe.map(withNamedCategory)
+  // Weekend is retired: it's casual. Older requests and pieces tagged weekend count as casual.
+  request = asCasualNotWeekend(request)
+  wardrobe = wardrobe.map((item) => withNamedCategory(weekendAsCasual(item)))
+  if (pinnedItem) pinnedItem = weekendAsCasual(pinnedItem)
   if (pinnedItem) pinnedItem = withNamedCategory(pinnedItem)
   // Simulate network latency for a realistic feel
   await new Promise((r) => setTimeout(r, 900 + Math.random() * 500))
@@ -311,6 +322,8 @@ export async function swapPiece(
   feedback: RecommendationFeedback[] = [],
   triedIds: string[] = [],
 ): Promise<OutfitSuggestion | null> {
+  request = asCasualNotWeekend(request)
+  wardrobe = wardrobe.map(weekendAsCasual)
   const index = suggestion.items.findIndex((result) => result.item.id === itemId)
   if (index < 0) return null
   const { role } = suggestion.items[index]
@@ -787,8 +800,66 @@ function hidesWaist(item: ClothingItem) {
 const WARM_SHORTS = /\bwool|tweed|leather|corduroy|\bcord\b|\bknit|fleece|velvet|suede|bouc|felt|flannel/
 
 /** The hard rules: whether a piece may go in an outfit with the pieces already picked. */
+// A cosy printed knit (a varsity logo, a bird motif) is a casual piece: it
+// clashes with a leather, satin or sequin skirt, whose edge or shine it fights.
+// Stripes are classic and fine with anything.
+const PRINT_WORDS = /print|graphic|motif|logo|slogan|varsity|intarsia|novelty|embroider|applique|cartoon|character/
+function isCasualPrintKnit(piece: ClothingItem) {
+  const words = `${piece.name} ${piece.subcategory ?? ''} ${piece.material ?? ''} ${piece.construction ?? ''}`.toLowerCase()
+  if (piece.category !== 'tops' && piece.category !== 'outerwear') return false
+  if (!/sweater|jumper|pullover|sweatshirt|knit|cardigan|hoodie|crochet/.test(words)) return false
+  return PRINT_WORDS.test(words) || ['floral', 'abstract', 'animal-print', 'geometric'].includes(piece.pattern)
+}
+function isDressySkirt(piece: ClothingItem) {
+  const words = `${piece.name} ${piece.subcategory ?? ''} ${piece.material ?? ''}`.toLowerCase()
+  return (piece.category === 'bottoms' || piece.category === 'dresses') && /skirt/.test(words)
+    && /leather|faux|\bpu\b|vinyl|latex|satin|sequin|velvet/.test(words)
+}
+
+// Colours that read as a mistake together:
+// - two reds: a red with any other red-family piece (red pants with maroon
+//   shoes, a red top with a rust bag). A near-match looks like a failed match,
+//   and older photos often tagged true reds as Burgundy or Rust anyway. Any
+//   piece counts, shoes and bags included.
+// - brown with grey or charcoal: muddy, on the clothes and shoes.
+// - more than one colour on the clothes and shoes (green sweater, maroon
+//   shoes: "Christmas"). Neutrals and denim don't count, and a bag or jewellery
+//   can still add one accent.
+const RED_FAMILY = /^(red|coral|burgundy|maroon|wine|oxblood|rust|terracotta)$/i
+const isRed = (piece: ClothingItem) => piece.colour.slice(0, 2).some((c) => RED_FAMILY.test(c.trim()))
+const mainColourIs = (pattern: RegExp) => (piece: ClothingItem) => piece.category !== 'accessories' && pattern.test((piece.colour[0] ?? '').trim())
+const isBrown = mainColourIs(/^(brown|chocolate)$/i)
+const isGrey = mainColourIs(/^(grey|gray|charcoal)$/i)
+const NEUTRAL_MAIN = /^(black|white|off white|ivory|navy|charcoal|grey|gray|cream|beige|tan|camel|brown|silver|gold|denim blue)$/i
+/** The piece's colour as a colour (not a neutral), or null. Denim counts as neutral whatever its wash. */
+function accentColour(piece: ClothingItem): string | null {
+  if (piece.category === 'accessories') return null
+  const main = (piece.colour[0] ?? '').trim().toLowerCase()
+  if (!main || NEUTRAL_MAIN.test(main)) return null
+  if (/denim|jeans/.test(`${piece.name} ${piece.subcategory ?? ''} ${piece.material ?? ''}`.toLowerCase())) return null
+  return main
+}
+// A busy print (wavy, floral, abstract, animal, geometric) is the outfit's
+// statement: everything else on the clothes and shoes stays neutral. Stripes
+// and checks are classics and don't count.
+function isBusyPrint(piece: ClothingItem): boolean {
+  if (piece.category === 'accessories') return false
+  const words = `${piece.name} ${piece.subcategory ?? ''}`.toLowerCase()
+  return ['floral', 'abstract', 'animal-print', 'geometric'].includes(piece.pattern) || /\bprint(ed)?\b|wavy|swirl|zebra|leopard|paisley|psychedelic/.test(words)
+}
+function coloursClash(item: ClothingItem, selected: ClothingItem[]): boolean {
+  if ((isBusyPrint(item) && selected.some((piece) => accentColour(piece) !== null))
+    || (accentColour(item) !== null && selected.some(isBusyPrint))) return true
+  if (isRed(item) && selected.some(isRed)) return true
+  if ((isBrown(item) && selected.some(isGrey)) || (isGrey(item) && selected.some(isBrown))) return true
+  const accent = accentColour(item)
+  return accent !== null && selected.some((piece) => { const other = accentColour(piece); return other !== null && other !== accent })
+}
+
 function allowedWith(i: ClothingItem, request: StyleRequest, selected: ClothingItem[]): boolean {
   const category = i.category
+  if ((isCasualPrintKnit(i) && selected.some(isDressySkirt)) || (isDressySkirt(i) && selected.some(isCasualPrintKnit))) return false
+  if (coloursClash(i, selected)) return false
   if (isBusinessMeetingRequest(request) && isUnsuitableForBusinessMeeting(i)) return false
   if (unsuitableFor(i, request.occasion)) return false
   // A kurta or kurti goes with palazzos, straight pants, jeans or a long skirt, not a mini.
@@ -1266,6 +1337,7 @@ export interface OutfitReview {
 }
 
 const REVIEW_ORDER: ClothingItem['category'][] = ['dresses', 'tops', 'bottoms', 'outerwear', 'shoes', 'accessories']
+const BLOCKED_PENALTY = -30
 
 /**
  * How the engine would rate a whole outfit someone else put together, with no
@@ -1287,9 +1359,14 @@ export function reviewOutfit(
   const blocked: string[] = []
   let total = 0
   for (const piece of ordered) {
-    if (!allowedWith(piece, request, selected)) blocked.push(piece.name)
-    // A hard-rule veto (-9999) is reported in `blocked` instead of swamping the score.
-    total += Math.max(-60, scoreItem(piece, request, profile, learnedStyle, selected, colourConfig, []))
+    // A piece a hard rule keeps out would never be suggested: it counts as a
+    // big fixed penalty (and is named in `blocked`) instead of its own score.
+    if (!allowedWith(piece, request, selected)) {
+      blocked.push(piece.name)
+      total += BLOCKED_PENALTY
+    } else {
+      total += Math.max(-60, scoreItem(piece, request, profile, learnedStyle, selected, colourConfig, []))
+    }
     selected.push(piece)
   }
   return { score: ordered.length ? total / ordered.length : 0, blocked }
