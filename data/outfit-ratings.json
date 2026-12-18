@@ -1,3 +1,16 @@
 {
-  "outfits": []
+  "outfits": [
+    {
+      "id": "r001",
+      "rating": "good",
+      "occasion": "casual",
+      "weather": "cool",
+      "gender": "feminine",
+      "reasons": ["navy and beige go together", "baggy top balanced by straight, fitted pants"],
+      "items": [
+        { "category": "tops", "subcategory": "sweater", "name": "navy boat-neck balloon-sleeve sweater", "colour": ["navy"], "material": "knit", "fit": "relaxed, ribbed fitted hem", "pattern": "solid", "neckline_closure": "boat neck" },
+        { "category": "bottoms", "subcategory": "cargo pants", "name": "beige straight-leg cargo pants", "colour": ["beige"], "material": "cotton", "fit": "straight", "pattern": "solid" }
+      ]
+    }
+  ]
 }
