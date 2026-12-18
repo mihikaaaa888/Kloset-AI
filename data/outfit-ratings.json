@@ -258,6 +258,121 @@
           "pattern": "solid"
         }
       ]
+    },
+    {
+      "id": "k002",
+      "source": "kloset-suggestion",
+      "rating": "ok",
+      "occasion": "formal",
+      "weather": "cool",
+      "gender": "feminine",
+      "reasons": [
+        "safe, not dressy enough for meetings",
+        "stripes make it a bit more casual than k001"
+      ],
+      "notes": "Kloset suggestion for the same formal request as k001 (Try another). Fine for a regular office day; not for meetings.",
+      "items": [
+        {
+          "category": "tops",
+          "subcategory": "turtleneck top",
+          "name": "black and white striped fitted turtleneck top",
+          "colour": [
+            "black",
+            "white"
+          ],
+          "material": "jersey",
+          "fit": "fitted",
+          "pattern": "striped",
+          "neckline_closure": "turtleneck"
+        },
+        {
+          "category": "bottoms",
+          "subcategory": "flare pants",
+          "name": "black flare pants",
+          "colour": [
+            "black"
+          ],
+          "fit": "fitted, flared",
+          "pattern": "solid"
+        },
+        {
+          "category": "shoes",
+          "subcategory": "mary jane flats",
+          "name": "silver double-strap flats",
+          "colour": [
+            "silver"
+          ],
+          "pattern": "solid"
+        },
+        {
+          "category": "accessories",
+          "subcategory": "shoulder bag",
+          "name": "grey canvas bag with black trim and chain strap",
+          "colour": [
+            "grey",
+            "black"
+          ],
+          "pattern": "solid"
+        }
+      ]
+    },
+    {
+      "id": "k002w",
+      "source": "kloset-suggestion",
+      "rating": "good",
+      "occasion": "work",
+      "weather": "cool",
+      "gender": "feminine",
+      "reasons": [
+        "turtleneck with fitted pants",
+        "plays it safe for a regular office day",
+        "slightly more casual than k001"
+      ],
+      "notes": "Same look as k002, rated for an everyday office day.",
+      "items": [
+        {
+          "category": "tops",
+          "subcategory": "turtleneck top",
+          "name": "black and white striped fitted turtleneck top",
+          "colour": [
+            "black",
+            "white"
+          ],
+          "material": "jersey",
+          "fit": "fitted",
+          "pattern": "striped",
+          "neckline_closure": "turtleneck"
+        },
+        {
+          "category": "bottoms",
+          "subcategory": "flare pants",
+          "name": "black flare pants",
+          "colour": [
+            "black"
+          ],
+          "fit": "fitted, flared",
+          "pattern": "solid"
+        },
+        {
+          "category": "shoes",
+          "subcategory": "mary jane flats",
+          "name": "silver double-strap flats",
+          "colour": [
+            "silver"
+          ],
+          "pattern": "solid"
+        },
+        {
+          "category": "accessories",
+          "subcategory": "shoulder bag",
+          "name": "grey canvas bag with black trim and chain strap",
+          "colour": [
+            "grey",
+            "black"
+          ],
+          "pattern": "solid"
+        }
+      ]
     }
   ]
 }
