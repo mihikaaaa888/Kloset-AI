@@ -190,7 +190,7 @@ export const POLICY_BLOCKS: PolicyBlock[] = [
     ['Cached profile, wardrobe, outfits and photos', 'Makes the app fast and usable offline; your account copy is kept in sync'],
     ['Kaia chat history, outfit boards and collections', 'Keeps your work on your device'],
     ['Theme and display settings', 'Remembers your preferences'],
-    ['Weather location, rounded to about 1 km', 'Avoids asking for your location every time, after you allow it'],
+    ['Weather location, rounded to about 1 km', 'Shows your weather when your device cannot find your location; not used after 24 hours'],
   ] },
   { type: 'p', text: 'Because this storage is strictly necessary or set at your request, we do not show a cookie banner. If we ever add optional cookies, we will ask for your consent first. You can clear this storage at any time in your browser or device settings, which signs you out.' },
   { type: 'p', text: "**Links to retailers.** Discover and Kaia link to products on third-party retailer and rental websites. When you open a link, you leave Kloset and that website's privacy policy applies. Some links may earn Kloset a referral commission. The retailer may learn that you arrived from Kloset, but we do not send it your name, email or wardrobe." },
